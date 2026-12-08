@@ -228,7 +228,9 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       if (!p7) return null;
       const pr = {};
       const ps = nettoyerPseudo(p7.pseudo || "").trim();
-      if (ps && ps !== "ANONYME" && (await FB.get(`/v7/pseudos/${encodeURIComponent(ps)}`)) === FB.uid && await FB.ok("PUT", `pseudos/${encodeURIComponent(ps)}`, FB.uid)) {
+      // pseudo repris s'il est à lui dans SMOUT, ou réservé par personne (pseudos choisis avant que SMOUT ne les réserve)
+      const prop = ps && ps !== "ANONYME" ? await FB.get(`/v7/pseudos/${encodeURIComponent(ps)}`) : "?";
+      if ((!prop || prop === FB.uid) && await FB.ok("PUT", `pseudos/${encodeURIComponent(ps)}`, FB.uid)) {
         pr.pseudo = ps; majS({ pseudo: ps, pseudo_reserve: ps });
       }
       if (p7.code && await FB.ok("PUT", `codes_amis/${p7.code}`, FB.uid)) pr.code = p7.code;
@@ -290,7 +292,9 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
     async charger() {
       this.liste = await FB.get(`amis/${FB.uid}`) || {};
       const ids = Object.keys(this.liste), pr = await Promise.all(ids.map(u => FB.get(`profils/${u}`)));
-      ids.forEach((u, i) => this.profils[u] = pr[i] || {});
+      // ami qui ne joue encore qu'à SMOUT (pas de profil dans le socle) : son profil de SMOUT (pseudo, dernière visite)
+      const v7 = await Promise.all(ids.map((u, i) => pr[i] ? null : FB.get(`/v7/profils/${u}`)));
+      ids.forEach((u, i) => this.profils[u] = pr[i] || (v7[i] ? { pseudo: v7[i].pseudo, vu: v7[i].vu, jeu: "smout" } : {}));
     },
     statut(p) {  // [texte, classe de la pastille, en ligne ?]
       const age = FB.maintenant() * 1000 - ((p || {}).vu || 0);

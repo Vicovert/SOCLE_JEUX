@@ -9,7 +9,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json").rules, require("../../database.rules.json").rules) };
 // ancien joueur de SMOUT (uid S7) : pseudo, code ami, un ami (V7AMI), une demande reçue ; ZOE (pseudo pris dans SMOUT par un autre)
 const V7 = { v7: {
-  pseudos: { ANCIEN: "S7", ZOE: "Z9", COPAIN: "V7AMI" }, codes_amis: { ANCIEN: "S7" },
+  pseudos: { ZOE: "Z9", COPAIN: "V7AMI" },  // ANCIEN : pseudo jamais réservé dans SMOUT (choisi avant les pseudos uniques) codes_amis: { ANCIEN: "S7" },
   profils: { S7: { pseudo: "ANCIEN", code: "ANCIE2", cree: 1700000000000, vu: 1 }, V7AMI: { pseudo: "COPAIN", code: "COPAI2", vu: 1 } },
   amis: { S7: { V7AMI: true }, V7AMI: { S7: true } }, amis_demandes: { S7: { DEM: { pseudo: "DEMANDEUR", t: 1 } } } } };
 V7.v7.codes_amis = { ANCIE2: "S7", COPAI2: "V7AMI" };
@@ -96,6 +96,8 @@ V7.v7.codes_amis = { ANCIE2: "S7", COPAI2: "V7AMI" };
   assert.strictEqual(d.socle.profils.S7.cree, 1700000000000, "date d'arrivée reprise");
   assert.strictEqual(JSON.stringify(d.v7), v7avant, "rien d'écrit sous /v7");
   assert.strictEqual(await C.evaluate(() => Socle.pseudo()), "ANCIEN");
+  // son ami ne joue qu'à SMOUT (pas de profil dans le socle) : son pseudo de SMOUT s'affiche, pas « ? »
+  await C.click(".bouton-amis .avatar"); await attendre(C, () => /Copain/.test(document.querySelector(".ti")?.innerText || ""), "ami de SMOUT affiché");
 
   // 5. synchronisation : réglage du jeu (thème) changé par A, retrouvé sur un autre appareil connecté au même compte
   await A.evaluate(() => { Socle.changerTheme(Object.keys(Socle.THEMES).find(n => n !== Socle.themeActuel)); });
