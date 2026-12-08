@@ -20,7 +20,7 @@ function avatar(nom, taille = 44, index = 0, onclick = null) {
   return h("div.avatar", { onclick, style: { width: taille + "px", height: taille + "px", background: c, color: Socle.couleurs.contraste(c), cursor: onclick ? "pointer" : null, fontSize: Math.round(taille * 0.42) + "px" } },
     (capitaliser(nom || "?") || "?").charAt(0));
 }
-Socle.avatar = avatar; Socle.capitaliser = capitaliser;
+Socle.avatar = avatar; Socle.capitaliser = capitaliser; Socle.couleurAvatar = couleurAvatar;
 
 // avatar de l'accueil : ouvre le panneau ; pastille rouge = demandes d'amis reçues
 Socle.boutonProfil = () => {
@@ -35,9 +35,10 @@ function majPastille() {
 }
 Amis.surChangement(majPastille);
 
-// compte sans pseudo : on demande d'en choisir un, libre, avant de continuer
-function exigerPseudo() {
-  if (!Compte.email() || !Socle.pseudoAnonyme() || Socle.enJeu || document.querySelector(".voile:not(.cache) .pseudo-oblig")) return;
+// compte sans pseudo : on demande d'en choisir un, libre, avant de continuer ; force : même sans compte (multijoueur), puis apres()
+function exigerPseudo(force = false, apres = null) {
+  if (force !== true) { force = false; apres = null; }
+  if ((!force && !Compte.email()) || !Socle.pseudoAnonyme() || (!force && Socle.enJeu) || document.querySelector(".voile:not(.cache) .pseudo-oblig")) return;
   const ch = h("input.champ.mono", { maxlength: 10, autocomplete: "nickname", style: { width: "100%", fontSize: "18px", height: "48px" } });
   const msg = h("div.gras", { style: { fontSize: "14px", minHeight: "20px", color: "var(--danger)" } });
   ch.addEventListener("input", () => { const x = Socle.nettoyerPseudo(ch.value); if (x !== ch.value) ch.value = x; msg.textContent = ""; });
@@ -48,13 +49,13 @@ function exigerPseudo() {
     b.disabled = true; msg.style.color = "var(--texte2)"; msg.textContent = "Vérification…";
     const err = await Pseudos.reserver(t); b.disabled = false;
     if (err) { msg.style.color = "var(--danger)"; msg.textContent = err; return; }
-    o.remove(); Amis.assurerProfil(); if (Socle.enAccueil) Socle.accueil();
+    o.remove(); Amis.assurerProfil(); if (apres) apres(); else if (Socle.enAccueil) Socle.accueil();
   };
   ch.addEventListener("keydown", e => e.key === "Enter" && valider());
   const b = bouton("Valider", valider, { largeur: 160 });
   o = superposition(h("div.col.pseudo-oblig", { style: { gap: "10px" } }, h("div.titre", { style: { fontSize: "26px" } }, "Choisis ton pseudo"),
-    h("div.t2", {}, "Il apparaît auprès de tes amis. Deux joueurs ne peuvent pas avoir le même."), ch, msg,
-    h("div.ligne", { style: { justifyContent: "flex-end" } }, b)), 420);
+    h("div.t2", {}, force ? "Il apparaît auprès des autres joueurs. Deux joueurs ne peuvent pas avoir le même." : "Il apparaît auprès de tes amis. Deux joueurs ne peuvent pas avoir le même."), ch, msg,
+    h("div.ligne", { style: { justifyContent: "flex-end", gap: "10px" } }, force ? bouton("Annuler", () => o.remove(), { variante: "discret", largeur: 120 }) : null, b)), 420);
   o.montrer(); ch.focus();
 }
 Socle.exigerPseudo = exigerPseudo;

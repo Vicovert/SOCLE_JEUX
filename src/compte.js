@@ -72,11 +72,11 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       if (uid && uid !== this.uid && this.uid) Amis.reinitialiser();
       this.jetonId = t; this.refresh = r; this.uid = uid; this.expire = Date.now() / 1000 + Number(exp);
     },
-    // chemin relatif à /socle, ou absolu s'il commence par « / » (lecture de /v7 pour la reprise de SMOUT)
+    // chemin relatif à /socle, ou absolu s'il commence par « / » (lecture de /v7 pour la reprise de SMOUT ; dossier du jeu : salons)
     url(path, t) { const p = path.startsWith("/") ? path.slice(1) : `${RACINE}/${path}`; return `${URLS.base}${p}.json?auth=${t}`; },
     async req(method, path, data) {
       if (!path || path.endsWith("/") || path.includes("//")) return { ok: false };
-      if (method !== "GET" && path.startsWith("/")) return { ok: false };  // jamais d'écriture hors de /socle
+      if (method !== "GET" && path.startsWith("/") && !(Socle.jeu && path.startsWith(`/${Socle.jeu.id}/`))) return { ok: false };  // écriture : /socle et le dossier du jeu seulement
       try {
         const t = await this.jeton(); if (!t) return { ok: false };
         const avant = Date.now();

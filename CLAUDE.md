@@ -8,13 +8,19 @@ Dépôt : Vicovert/SOCLE_JEUX. Les règles de travail détaillées sont celles d
 - **Ne JAMAIS écrire dans le dépôt Vicovert/SMOUT** (lecture seule, copie de lecture `/home/user/vicovert/smout`).
   Tout changement côté SMOUT = un prompt écrit à Victor pour son agent SMOUT.
 - Le socle **ne connaît aucun jeu** : un jeu s'enregistre avec `Socle.demarrer({ id, nom, version, slogan, logo,
-  entrees, reglagesJeu?, statistiques? })`. Pas de texte, couleur ou règle propre à un jeu dans le socle.
+  entrees, reglagesJeu?, statistiques?, multi? })`. Pas de texte, couleur ou règle propre à un jeu dans le socle.
+- Multijoueur (`src/salons.js`, `Socle.Salons`) : le socle fait les salons (créer, rejoindre, liste, mot de passe,
+  hôte, spectateurs, demandes d'entrée, flux en direct) ; le jeu fournit `multi: { reglages, panneau, lancer?, partie }`.
+  Données du jeu sous `/<jeu>/` (index, secrets, lobbies, demandes). Modèle de règles : `regles/modele_jeu.json`,
+  bloc d'un jeu : `outils/regles_jeu.py <jeu> [--partie regles_partie.json]` (le jeu publie sa clé lui-même, en fusion).
+  Données de la partie : `lobbies/<code>/partie` (règles du jeu) et `donnees/<uid>` (écrit par son joueur).
 - Stockage local : `socle_config` (communs) et `<jeu>_config`. Jamais de clé `smout_*`.
 - Base Firebase partagée (phase 2) : le socle ne possède que `/socle` ; jamais `/lobbies`, `/v5`, `/v7`, `/remomy`.
 
 ## Structure
 - `src/` : `couleurs.js` (palettes, lisibilité), `themes.js` (**généré** : `outils/importer_themes_smout.py`),
-  `config.js` (stockage, thème), `dom.js` (composants), `ecrans.js` (accueil, réglages, thèmes), `socle.css`.
+  `config.js` (stockage, thème), `dom.js` (composants), `ecrans.js` (accueil, réglages, thèmes), `compte.js` et `profil.js`
+  (compte, pseudo, amis), `salons.js` (multijoueur), `socle.css`.
 - `polices/` : polices (licences OFL). `demo/` : faux jeu et démo des composants (servent aux tests).
 - `outils/construire.py <dossier>` : assemble `socle.js`, `socle.css`, `polices/`, `VERSION`.
 - `VERSION` : version du socle. Chaque jeu fixe le **commit** du socle qu'il utilise (`socle.lock` dans le jeu) et

@@ -59,6 +59,21 @@ const PAGES = [
     A.charger = async () => { A.liste = { u1: true, u2: true }; A.profils = { u1: { pseudo: "BOB", vu: Date.now(), jeu: "remomy" }, u2: { pseudo: "CAM", vu: 1 } }; };
     Socle.accueil(); Socle.panneauProfil("amis"); }],
   ["panneau profil", () => { Socle.accueil(); Socle.panneauProfil("profil"); }],
+  // salons (sans serveur : salon simulé, 3 joueurs dont un déconnecté, un spectateur)
+  ["multijoueur", () => { Socle.config.maj({ partie_en_cours: { code: "4821", t: Date.now() / 1000 } }); Socle.Salons.accueil(); }],
+  ["pseudo multijoueur", () => { Socle.session.maj({ pseudo: null, pseudo_reserve: null }); Socle.Salons.accueil(); Socle.exigerPseudo(true, () => {}); }],
+  ["créer un salon", () => Socle.Salons.ecranCreer()],
+  ["rejoindre", () => Socle.Salons.ecranRejoindre()],
+  ["salon (hôte)", () => { const M = Socle.Salons, t = Date.now(), HOTE = "u1";
+    Socle.FB.uid = "u1"; M.lobby = "4821"; M.spectateur = false; M.visible = false;
+    M.lireSalon = async () => ({ status: "waiting", settings: { host_id: HOTE, version: "0.0", manches: 3 },
+      players: { u1: { name: "LEA", last_seen: t, arrivee: 1 }, u2: { name: "BOB", last_seen: t, arrivee: 2 }, u3: { name: "CAM", last_seen: t - 60000, arrivee: 3 } }, spectateurs: { u4: { name: "ZOE", last_seen: t } } });
+    M.salon(); }],
+  ["salon (invité)", () => { const M = Socle.Salons, t = Date.now(), HOTE = "u2";
+    Socle.FB.uid = "u1"; M.lobby = "4821"; M.spectateur = false; M.visible = false;
+    M.lireSalon = async () => ({ status: "waiting", settings: { host_id: HOTE, version: "0.0", manches: 3 },
+      players: { u1: { name: "LEA", last_seen: t, arrivee: 1 }, u2: { name: "BOB", last_seen: t, arrivee: 2 }, u3: { name: "CAM", last_seen: t - 60000, arrivee: 3 } }, spectateurs: { u4: { name: "ZOE", last_seen: t } } });
+    M.salon(); }],
 ];
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });

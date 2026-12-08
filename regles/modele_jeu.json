@@ -1,0 +1,129 @@
+{
+  "index": {
+    ".read": "auth != null",
+    "$code": {
+      ".write": "auth != null && (!data.exists() || data.child('owner').val() === auth.uid || data.child('maj').val() < now - 20000 || root.child('__JEU__/lobbies/' + $code + '/settings/host_id').val() === auth.uid || (!newData.exists() && !root.child('__JEU__/lobbies/' + $code).exists()))",
+      ".validate": "$code.matches(/^[0-9]{4}$/) && newData.hasChildren(['owner', 'maj', 'version'])",
+      "owner": {
+        ".validate": "newData.isString()"
+      },
+      "hote": {
+        ".validate": "newData.isString() && newData.val().length <= 30"
+      },
+      "nb": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
+      },
+      "prive": {
+        ".validate": "newData.isBoolean()"
+      },
+      "visible": {
+        ".validate": "newData.isBoolean()"
+      },
+      "status": {
+        ".validate": "newData.isString() && newData.val().length <= 20"
+      },
+      "version": {
+        ".validate": "newData.isString() && newData.val().length <= 20"
+      },
+      "maj": {
+        ".validate": "newData.isNumber() && newData.val() <= now"
+      },
+      "$autre": {
+        ".validate": false
+      }
+    }
+  },
+  "secrets": {
+    "$code": {
+      ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && (!root.child('__JEU__/lobbies/' + $code).exists() || root.child('__JEU__/lobbies/' + $code + '/settings/host_id').val() === auth.uid)",
+      ".validate": "newData.isString() && newData.val().length <= 64"
+    }
+  },
+  "lobbies": {
+    "$code": {
+      ".read": "auth != null && (data.child('players/' + auth.uid).exists() || data.child('spectateurs/' + auth.uid).exists())",
+      ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && ((!data.exists() && newData.child('settings/host_id').val() === auth.uid && newData.child('players/' + auth.uid).exists()) || data.child('settings/host_id').val() === auth.uid || (!newData.exists() && (!data.child('players').exists() || data.child('maj').val() < now - 1800000)))",
+      "maj": {
+        ".write": "auth != null && data.parent().child('players/' + auth.uid).exists()",
+        ".validate": "newData.isNumber() && newData.val() <= now"
+      },
+      "status": {
+        ".validate": "newData.isString() && newData.val().length <= 20"
+      },
+      "settings": {
+        ".validate": "newData.hasChildren(['host_id', 'version'])",
+        "host_id": {
+          ".write": "auth != null && newData.val() === auth.uid && data.parent().parent().child('players/' + auth.uid).exists() && (!data.parent().parent().child('players/' + data.val()).exists() || data.parent().parent().child('players/' + data.val() + '/last_seen').val() < now - 15000)",
+          ".validate": "newData.isString()"
+        },
+        "version": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        }
+      },
+      "players": {
+        "$uid": {
+          ".write": "auth != null && ((auth.uid === $uid && (data.exists() || !newData.exists() || (data.parent().parent().child('settings').exists() && (!root.child('__JEU__/secrets/' + $code).exists() || newData.child('preuve').val() === root.child('__JEU__/secrets/' + $code).val())))) || (!newData.exists() && data.child('last_seen').val() < now - 25000))",
+          ".validate": "newData.hasChildren(['name'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "score": {
+            ".validate": "newData.isNumber()"
+          },
+          "last_seen": {
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "arrivee": {
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "preuve": {
+            ".validate": "newData.isString() && newData.val().length <= 64"
+          }
+        }
+      },
+      "spectateurs": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && ((auth.uid === $uid && (data.exists() || !newData.exists() || ((data.parent().parent().child('status').val() === 'waiting' || root.child('__JEU__/invitations/' + $uid + '/' + $code).exists()) && (!root.child('__JEU__/secrets/' + $code).exists() || newData.child('preuve').val() === root.child('__JEU__/secrets/' + $code).val())))) || (!newData.exists() && data.child('last_seen').val() < now - 25000))",
+          ".validate": "newData.hasChildren(['name'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "preuve": {
+            ".validate": "newData.isString() && newData.val().length <= 64"
+          }
+        }
+      },
+      "donnees": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && data.parent().parent().child('players/' + auth.uid).exists()"
+        }
+      },
+      "partie": {
+        ".validate": true
+      }
+    }
+  },
+  "demandes": {
+    "$code": {
+      ".read": "auth != null && root.child('__JEU__/lobbies/' + $code + '/settings/host_id').val() === auth.uid",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || (root.child('__JEU__/lobbies/' + $code + '/settings').exists() && (data.exists() || (!root.child('__JEU__/secrets/' + $code).exists() || newData.child('preuve').val() === root.child('__JEU__/secrets/' + $code).val()))))) || (!newData.exists() && root.child('__JEU__/lobbies/' + $code + '/settings/host_id').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['name', 't'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+        },
+        "preuve": {
+          ".validate": "newData.isString() && newData.val().length <= 64"
+        },
+        "$autre": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
