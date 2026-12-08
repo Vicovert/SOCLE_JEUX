@@ -3,10 +3,11 @@
    index/<code> (liste des salons), secrets/<code> (empreinte du mot de passe), demandes/<code>/<uid> (entrer en cours de partie),
    lobbies/<code> : status (waiting | playing), maj, settings (host_id, version, visible + réglages du jeu), players/<uid>
    (name, score, last_seen, arrivee), spectateurs/<uid>, donnees/<uid> (écrit par son joueur), partie (règles fournies par le jeu).
-   Le jeu fournit Socle.demarrer({ multi: { reglages, panneau(ctx), lancer?(valeurs), partie() } }) :
+   Le jeu fournit Socle.demarrer({ multi: { reglages, panneau(ctx), lancer?(valeurs, joueurs), partie() } }) :
    - reglages : valeurs par défaut des réglages du salon ;
    - panneau({ valeurs, changer(valeurs) }) : élément des réglages du salon, avec .maj(valeurs, estHote) (appelé à chaque relecture) ;
-   - lancer(valeurs) : ce qui s'ajoute aux réglages au lancement (graine du tirage…) ;
+   - lancer(valeurs, joueurs) : ce qui s'ajoute aux réglages au lancement (graine du tirage, ordre des tours…) ; joueurs : uid des
+     joueurs actifs par ordre d'arrivée ;
    - partie() : écran de la partie (status = playing) ; il lit le salon avec Socle.Salons.lireSalon() et revient au salon
      avec Socle.Salons.salon() quand status redevient « waiting » (l'hôte : Socle.Salons.ramenerAuSalon()). */
 "use strict";
@@ -439,7 +440,12 @@ function salon() {
   }
   async function lancerPartie() {
     if (!M.estHote || M.nbJoueurs < 2) return;
-    const ns = Object.assign({}, valeurs, multi().lancer ? multi().lancer(Object.assign({}, valeurs)) : {}, { host_id: FB.uid, visible: M.visible, version: version(), debut: FB.maintenant() });
+    // joueurs actifs, par ordre d'arrivée (le jeu en tire l'ordre des tours…)
+    const d = await M.lireSalon(); if (!d || gen !== M.gen) return;
+    const p = d.players || {}, serveur = Math.max(0, ...Object.values(p).map(x => x.last_seen || 0));
+    let joueurs = Object.keys(p).filter(u => !serveur || serveur - (p[u].last_seen || 0) <= 25000); if (!joueurs.length) joueurs = Object.keys(p);
+    joueurs.sort((a, b) => ((p[a].arrivee || 9e15) - (p[b].arrivee || 9e15)) || (a < b ? -1 : 1));
+    const ns = Object.assign({}, valeurs, multi().lancer ? multi().lancer(Object.assign({}, valeurs), joueurs) : {}, { host_id: FB.uid, visible: M.visible, version: version(), debut: FB.maintenant() });
     M.reglages = ns; M.statut = "playing"; M.majIndex();
     await M.ecrire("PATCH", "", { status: "playing", settings: ns, partie: null, donnees: null });
   }

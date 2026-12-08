@@ -35,7 +35,7 @@ Socle.demarrer({
       e.maj = (v, hote) => { if (!hote) st.set(v.manches); st.activer(hote); };
       return e;
     },
-    lancer: () => ({ graine: 42 }),
+    lancer: (v, joueurs) => ({ graine: 42, ordre: joueurs }),
     partie: partieDemo,
   },
 });

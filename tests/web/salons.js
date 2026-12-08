@@ -61,6 +61,7 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   await cliquerTexte(A, ".btn", "Lancer la partie");
   await attendreTexte(A, "Partie en cours"); await attendreTexte(B, "Partie en cours");
   d = await etat(); assert.strictEqual(d.demo.lobbies[code].status, "playing"); assert.strictEqual(d.demo.lobbies[code].settings.graine, 42); assert.strictEqual(d.demo.lobbies[code].settings.manches, 4);
+  assert.deepStrictEqual(d.demo.lobbies[code].settings.ordre, [d.socle.pseudos.LEA, d.socle.pseudos.BOB], "joueurs par ordre d'arrivée");
   const C = await joueur();
   await multi(C); await cliquerTexte(C, ".action .t", "Rejoindre un salon"); await pseudo(C, "CHLOE"); await attendre(C, () => !!document.querySelector(".rejoindre input"), "écran Rejoindre");
   await C.type(".rejoindre input", code); await cliquerTexte(C, ".rejoindre .btn", "Rejoindre");
