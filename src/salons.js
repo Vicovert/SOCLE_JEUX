@@ -21,6 +21,9 @@ const J = p => `/${Socle.jeu.id}/${p}`;
 const cap = n => Socle.capitaliser(n);
 const multi = () => Socle.jeu.multi || {};
 const version = () => String(Socle.jeu.version);
+// réglages de départ d'un salon : multi.reglages (fonction : valeurs du moment, ex. les paramètres du solo ; objet : valeurs par
+// défaut, remplacées par celles du dernier salon de cet appareil)
+const defauts = () => typeof multi().reglages === "function" ? Object.assign({}, multi().reglages()) : Object.assign({}, multi().reglages || {}, Socle.config.lire().salon_reglages || {});
 const salonDe = nom => (/^[aeiouyhàâäéèêëîïôöùûü]/i.test(nom) ? "Salon d'" : "Salon de ") + nom;
 async function sha256hex(t) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
@@ -357,7 +360,7 @@ function creerSalon() {
   const valider = async () => {
     if (!(await FB.jeton())) return informer(PAS_DE_RESEAU, "Pas de connexion");
     const motDePasse = caseMdp.valeur ? champ.value.trim() : "", uid = FB.uid;
-    const valeurs = Object.assign({}, multi().reglages || {}, Socle.config.lire().salon_reglages || {});
+    const valeurs = defauts();
     for (let i = 0; i < 10; i++) {
       const code = String(1000 + Math.floor(Math.random() * 9000));
       const idx = await FB.get(J(`index/${code}`));
@@ -390,10 +393,10 @@ function salon() {
   const slots = Array.from({ length: MAX }, () => h("div.joueur"));
   const nbSpect = h("div.nb-spect.t2.cache");
   // réglages du jeu : l'hôte les change, les autres les voient
-  let valeurs = Object.assign({}, multi().reglages || {});
+  let valeurs = defauts(), adopte = false;  // adopte : l'hôte a repris les réglages du salon (à la première lecture)
   const changer = v => {
     if (!M.estHote || gen !== M.gen) return;
-    valeurs = Object.assign({}, valeurs, v); Socle.config.maj({ salon_reglages: valeurs });
+    valeurs = Object.assign({}, valeurs, v); if (typeof multi().reglages !== "function") Socle.config.maj({ salon_reglages: valeurs });
     M.ecrire("PATCH", "settings", Object.assign({}, valeurs, { host_id: FB.uid, visible: M.visible, version: version() }));
   };
   const panneauJeu = multi().panneau ? multi().panneau({ valeurs: Object.assign({}, valeurs), changer }) : h("div");
@@ -460,7 +463,7 @@ function salon() {
         const hn = (p[hid] || {}).name;
         titre.textContent = hn ? salonDe(cap(hn)) : "Salon";
         droite.textContent = M.spectateur ? "Tu es spectateur" : M.estHote ? "Vous êtes l'hôte" : "L'hôte règle la partie";
-        if (!M.estHote) { valeurs = Object.assign({}, multi().reglages || {}, s); delete valeurs.host_id; }
+        if (!M.estHote || !adopte) { valeurs = Object.assign(defauts(), s); ["host_id", "version", "visible", "debut"].forEach(k => delete valeurs[k]); adopte = M.estHote; }
         if (panneauJeu.maj) panneauJeu.maj(Object.assign({}, valeurs), M.estHote);
         if (d.status === "playing") { M.reglages = s; ouvrirPartie(); return; }
         const pids = Object.keys(p).sort((a, b) => ((p[a].arrivee || 9e15) - (p[b].arrivee || 9e15)) || (a < b ? -1 : 1)), n = pids.length;
