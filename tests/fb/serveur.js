@@ -3,7 +3,8 @@
    Usage : node tests/fb/serveur.js <port> <règles.json> [données.json]
    Adresses : /<chemin>.json?auth=tok-<uid> (base) ; /v1/accounts:signUp|signInWithPassword|sendOobCode ; /v1/token.
    Administration (tests) : GET /__admin, POST /__reset, POST /__ecrire?chemin=a/b (corps = valeur, sans règles),
-   POST /__vieillir?ms=… (recule les heures vu/maj/t/last_seen), GET /__comptes. */
+   POST /__vieillir?ms=… (recule les heures vu/maj/t/last_seen), GET /__comptes,
+   POST /__compte?email=&mdp=&uid= (compte existant, ex. joueur de SMOUT). */
 "use strict";
 const http = require("http"), fs = require("fs");
 const { creer } = require("./base");
@@ -31,6 +32,7 @@ function demarrer({ port = 0, regles, donnees = {} } = {}) {
     if (p === "/__admin") return rep(200, base.tout());
     if (p === "/__comptes") return rep(200, Object.fromEntries([...COMPTES].map(([e, c]) => [e, c.uid])));
     if (p === "/__reset") { base.remplacer({}); COMPTES.clear(); EMIS.clear(); notifier(); return rep(200, true); }
+    if (p === "/__compte") { const e = String(u.searchParams.get("email")).toLowerCase(); COMPTES.set(e, { mdp: u.searchParams.get("mdp"), uid: u.searchParams.get("uid") }); return rep(200, true); }
     if (p === "/__ecrire") { base.admin(String(u.searchParams.get("chemin") || "").split("/").filter(Boolean), corps ? JSON.parse(corps) : null); notifier(); return rep(200, true); }
     if (p === "/__vieillir") {
       const ms = Number(u.searchParams.get("ms")) || 0, d = base.tout();

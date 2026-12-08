@@ -51,6 +51,14 @@ const PAGES = [
   ["créateur de thème", () => Socle.createurTheme()],
   ["fenêtre info", () => { Socle.accueil(); Socle.dom.informer("Message de test pour vérifier la lisibilité du texte.", "Information"); }],
   ["fenêtre choix", () => { Socle.accueil(); Socle.dom.dialogue("Quitter ?", "Veux-tu vraiment quitter cette partie en cours ?", [["Annuler", false, "discret"], ["Quitter", true]]); }],
+  ["panneau sans compte", () => { Socle.accueil(); Socle.panneauProfil("amis"); }],
+  ["fenêtre compte", () => { Socle.accueil(); Socle.ouvrirCompte(); }],
+  // compte simulé (sans serveur) : amis en ligne et hors ligne, une demande reçue
+  ["panneau amis", () => { const A = Socle.Amis; Socle.session.maj({ compte_email: "lea@exemple.fr", pseudo: "LEA", pseudo_reserve: "LEA" });
+    A.assurerProfil = async () => { A.code = "ABCD23"; }; A.relever = async () => { A.demandes = { u3: { pseudo: "ZOE", t: 1 } }; };
+    A.charger = async () => { A.liste = { u1: true, u2: true }; A.profils = { u1: { pseudo: "BOB", vu: Date.now(), jeu: "remomy" }, u2: { pseudo: "CAM", vu: 1 } }; };
+    Socle.accueil(); Socle.panneauProfil("amis"); }],
+  ["panneau profil", () => { Socle.accueil(); Socle.panneauProfil("profil"); }],
 ];
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });

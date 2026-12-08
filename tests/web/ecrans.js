@@ -8,13 +8,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const p = await b.newPage(); const erreurs = [];
   p.on("pageerror", e => erreurs.push(String(e))); p.on("console", m => m.type() === "error" && erreurs.push(m.text()));
   await p.setViewport({ width: 1000, height: 800 });
-  await p.goto(BASE + "demo/index.html", { waitUntil: "networkidle0" });
+  await p.goto(BASE + "demo/index.html?test=1", { waitUntil: "networkidle0" });
   const texte = () => p.evaluate(() => document.body.innerText);
 
-  // accueil : logo, 2 cartes, aucun avatar (pas de compte en phase 1)
+  // accueil : logo, 2 cartes, avatar du profil
   assert.ok((await texte()).includes("DÉMO"), "logo");
   assert.strictEqual((await p.$$(".carte-menu")).length, 2, "2 cartes d'entrée");
-  assert.strictEqual((await p.$$(".avatar")).length, 0, "aucun avatar");
+  assert.strictEqual((await p.$$(".bouton-amis .avatar")).length, 1, "avatar du profil");
   assert.strictEqual(await p.evaluate(() => getComputedStyle(document.body).userSelect), "none", "texte non sélectionnable");
   assert.ok(!(await texte()).includes("Un faux jeu"), "pas de slogan quand le jeu n'en donne pas");
 

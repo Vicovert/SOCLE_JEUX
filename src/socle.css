@@ -281,7 +281,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .dialogue .titre { line-height: 1.15; }
 .cloche { position: relative; }
 .cloche.active { color: var(--mal-t); }
-.cloche .badge { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; border-radius: 9px; background: var(--danger); color: #fff; font: 700 11px var(--f-texte); display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+.cloche .badge { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; border-radius: 9px; background: var(--danger); color: var(--fond); font: 700 11px var(--f-texte); display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 .tiroir { position: fixed; top: 0; right: 0; bottom: 0; width: min(340px, 86vw); background: var(--panneau); border-left: 1px solid var(--bordure); box-shadow: -12px 0 30px rgba(0,0,0,.35); padding: 18px 16px; z-index: 50; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .tiroir .tete-tiroir { display: flex; justify-content: space-between; align-items: center; font: 700 18px var(--f-texte); }
 .demande { background: var(--tuile); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -295,3 +295,41 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .mot-omni .lettre-cachee { display: inline-block; background: var(--mal); color: var(--sur-mal); border-radius: 4px; padding: 0 4px; margin-right: 1px; }
 .vue-spect { width: 100%; }
 
+
+/* compte et amis (repris de SMOUT) : avatar de l'accueil, panneau Amis/Profil, code ami, bandeau des demandes */
+.avatar-accueil { position: relative; }
+.pt { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; } .pt.on { background: var(--succes); } .pt.jeu { background: var(--mal); } .pt.off { background: var(--texte-absent); }
+.code-ami { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 14px; border: 1.5px dashed var(--mal); }
+.code-ami .c { font-family: var(--f-chiffres); font-size: 30px; color: var(--mal-t); letter-spacing: .12em; }
+.bandeau-inv { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 20px)); z-index: 60; background: var(--panneau); border: 1.5px solid var(--mal); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); padding: 12px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bandeau-inv .txt { flex: 1; min-width: 160px; font-size: 15px; } .bandeau-inv .btn { height: 38px; font-size: 14px; }
+.bouton-amis { position: relative; }
+.bouton-amis .badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--danger); color: var(--fond); font: 700 11px var(--f-texte); display: flex; align-items: center; justify-content: center; padding: 0 4px; pointer-events: none; }
+.bouton-amis .badge.cache { display: none; }
+.voile.tiroir-profil { align-items: stretch; justify-content: flex-end; padding: 0; background: rgba(5, 8, 20, .6); }
+.ti { width: min(400px, 88vw); height: 100%; background: var(--panneau); border-left: 1px solid var(--bordure); box-shadow: -20px 0 50px rgba(0,0,0,.45); display: flex; flex-direction: column; overflow-y: auto; animation: ti-entree .18s ease-out; }
+@keyframes ti-entree { from { transform: translateX(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+.ti-tete { display: flex; align-items: center; gap: 12px; padding: 20px 18px 14px; }
+.ti-tete .nom { font: 700 20px var(--f-titre); color: var(--texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ti-tete .s { font-size: 12.5px; color: var(--texte2); min-height: 15px; }
+.ti-x { margin-left: auto; }
+.ti-onglets { display: flex; gap: 6px; padding: 0 18px 12px; border-bottom: 1px solid var(--bordure); }
+.ti-onglet { flex: 1; text-align: center; padding: 9px 0; border-radius: 10px; font: 700 14px var(--f-texte); color: var(--texte2); background: transparent; border: 0; cursor: pointer; }
+.ti-onglet.on { background: var(--tuile); color: var(--texte); }
+.ti-onglet .bd { display: inline-block; min-width: 18px; height: 18px; border-radius: 9px; background: var(--danger); color: var(--fond); font-size: 11px; line-height: 18px; margin-left: 6px; padding: 0 4px; }
+.ti-onglet .bd.cache { display: none; }
+.ti-corps { padding: 14px 18px 24px; display: flex; flex-direction: column; gap: 10px; }
+.ti-sect { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--texte2); margin-top: 8px; }
+.ti-code { display: flex; align-items: center; gap: 10px; background: var(--fond); border: 1px solid var(--bordure); border-radius: 12px; padding: 10px 12px; }
+.ti-code .c { font: 700 22px var(--f-chiffres); letter-spacing: .12em; color: var(--texte); }
+.ti-ami { display: flex; align-items: center; gap: 10px; padding: 6px 0; } .ti-ami .n { font-weight: 600; color: var(--texte); font-size: 14px; } .ti-ami .st { font-size: 12px; color: var(--texte2); }
+.ti-ami .act { margin-left: auto; display: flex; gap: 6px; align-items: center; } .ti .btn { height: 34px; font-size: 13px; }
+.ti-ami .pt { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 5px; } .ti-ami .pt.on { background: var(--succes); } .ti-ami .pt.jeu { background: var(--mal); } .ti-ami .pt.off { background: var(--texte2); }
+.zone-pseudo { position: relative; }
+.btn-enr-pseudo { width: 48px; height: 48px; flex: none; border: 0; border-radius: 12px; background: var(--mal); color: var(--sur-mal); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.btn-enr-pseudo svg, .btn-deconnexion svg { stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.btn-enr-pseudo:disabled { opacity: .5; }
+.bulle-pseudo { position: absolute; left: 10px; top: calc(100% + 8px); z-index: 2; background: var(--danger); color: #fff; font: 700 12.5px var(--f-texte); padding: 5px 10px; border-radius: 8px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.35); pointer-events: none; }
+.bulle-pseudo::after { content: ""; position: absolute; left: 16px; top: -6px; border: 6px solid transparent; border-top: 0; border-bottom-color: var(--danger); }
+.bulle-pseudo.ok { background: var(--succes); color: #0b1a10; } .bulle-pseudo.ok::after { border-bottom-color: var(--succes); }
+.bulle-pseudo.cache { display: none; }
+.btn-deconnexion { width: 40px; height: 40px; flex: none; border: 1.5px solid color-mix(in srgb, var(--danger) 50%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); display: flex; align-items: center; justify-content: center; cursor: pointer; }

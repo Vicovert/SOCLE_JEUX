@@ -8,7 +8,10 @@ const nomTheme = n => Socle.NOMS_THEMES[n] || (n === n.toUpperCase() ? n.charAt(
 const roundRect = (ctx, x, y, w, h_, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h_, r); };
 
 /* ---- démarrage et accueil */
-Socle.demarrer = jeu => { Socle.jeu = jeu; Socle.choisirJeu(jeu.id); Socle.chargerTheme(); Socle.accueil(); };
+Socle.demarrer = jeu => {
+  Socle.jeu = jeu; Socle.choisirJeu(jeu.id); Socle.chargerTheme(); Socle.accueil();
+  if (Socle.Compte) { Socle.Compte.demarrer(); Socle.Amis.demarrer(); if (Socle.Compte.email()) Socle.FB.jeton().then(t => t && Socle.FB.synchro()); }
+};
 Socle.accueil = function accueil() {
   const j = Socle.jeu;
   const carte = e => h("button.carte-menu" + (e.classe || ""), { onclick: e.action }, h("div", {}, h("div.t", {}, e.titre), e.sousTitre ? h("div.s", {}, e.sousTitre) : null), h("span.chevron", { html: svg("chevron", 22) }));
@@ -18,10 +21,11 @@ Socle.accueil = function accueil() {
       h("div.t2.version", { style: { marginRight: "auto", fontSize: "14px" } }, `v${j.version}`),
       icone("palette", () => Socle.themes(), true, "Thèmes"),
       j.statistiques ? icone("stats", () => j.statistiques(), true, "Statistiques") : null,
-      icone("engrenage", () => Socle.reglages(), true, "Réglages")),
+      icone("engrenage", () => Socle.reglages(), true, "Réglages"), Socle.boutonProfil ? Socle.boutonProfil() : null),
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "16px 0 28px" } },
       j.logo(), ...(j.slogan ? [h("div.t2", { style: { fontSize: "19px", margin: "0 0 22px" } }, j.slogan)] : []), ...lignes));
   Socle.enAccueil = true;
+  if (Socle.exigerPseudo) setTimeout(Socle.exigerPseudo, 400);
 };
 Socle.nommerEcran(Socle.accueil, "Accueil");
 
