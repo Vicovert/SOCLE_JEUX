@@ -19,9 +19,9 @@ function h(tag, attrs, ...enfants) {
 }
 const APP = () => document.getElementById("app");
 let nettoyageEcran = [];
-Socle.enAccueil = false; Socle.enJeu = false;  // enAccueil : le retour du téléphone y quitte la page ; enJeu : partie en cours (le retour demande confirmation)
+Socle.enAccueil = false; Socle.enJeu = false; Socle.quitterJeu = null;  // quitterJeu : fonction du jeu qui demande la confirmation elle-même (retour du téléphone) ; enAccueil : le retour du téléphone y quitte la page ; enJeu : partie en cours (le retour demande confirmation)
 function ecran(...enfants) {
-  Socle.enAccueil = false; Socle.enJeu = false;
+  Socle.enAccueil = false; Socle.enJeu = false; Socle.quitterJeu = null;
   nettoyageEcran.forEach(f => { try { f(); } catch (e) {} }); nettoyageEcran = [];
   document.onkeydown = null;
   const a = APP(); a.innerHTML = ""; const p = h("div.page", {}, ...enfants); a.append(p); window.scrollTo(0, 0); return p;

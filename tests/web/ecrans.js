@@ -33,6 +33,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert.ok((await texte()).toLowerCase().includes("réglage du faux jeu"), "section du jeu");
   await p.click(".retour-pill"); await sleep(200);
   assert.strictEqual((await p.$$(".carte-menu")).length, 2, "retour à l'accueil");
+  // retour du téléphone en partie : le jeu gère lui-même sa confirmation (une seule fenêtre, pas deux)
+  await p.evaluate(() => { Socle.dom.ecran(Socle.dom.h("div", {}, "Partie")); Socle.enJeu = true; window.__q = 0; Socle.quitterJeu = () => { window.__q++; }; });
+  await p.evaluate(() => history.back()); await sleep(300);
+  assert.strictEqual(await p.evaluate(() => window.__q), 1, "quitterJeu appelé une fois");
+  assert.strictEqual((await p.$$(".voile:not(.cache)")).length, 0, "pas de seconde confirmation du socle");
   assert.deepStrictEqual(erreurs, [], "erreurs console : " + erreurs.join(" | "));
   await b.close(); console.log("écrans : OK");
 })().catch(e => { console.error("écrans : ÉCHEC", e.message); process.exit(1); });

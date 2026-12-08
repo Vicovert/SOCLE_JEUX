@@ -167,6 +167,7 @@ Socle.nommerEcran(Socle.themes, "Thèmes");
     if (ouvert) { const d = ouvert.querySelector(".dlg-non") || ouvert.querySelector(".dlg-oui"); if (d) d.click(); else ouvert.classList.add("cache"); return; }
     const b = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]');
     const suite = () => { if (b) b.click(); else Socle.accueil(); };
+    if (Socle.enJeu && Socle.quitterJeu) { Socle.quitterJeu(); return; }  // le jeu demande lui-même la confirmation
     if (Socle.enJeu) { confirmer("Quitter la partie ?", "La partie en cours sera perdue.", "Quitter").then(ok => ok && suite()); return; }
     suite();
   });
