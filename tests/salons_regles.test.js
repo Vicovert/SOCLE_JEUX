@@ -1,0 +1,98 @@
+// Modèle de règles d'un jeu (regles/modele_jeu.json via outils/regles_jeu.py) : salons, liste publique, mot de passe, hôte,
+// spectateurs, demandes d'entrée. Évalué par la fausse base (vraies expressions). Chaque test part d'une base neuve.
+"use strict";
+const test = require("node:test"), assert = require("node:assert");
+const { execFileSync } = require("child_process");
+const path = require("path");
+const { creer } = require("./fb/base");
+const RACINE = path.join(__dirname, "..");
+const regles = (jeu, partie) => JSON.parse(execFileSync("python3", [path.join(RACINE, "outils/regles_jeu.py"), jeu].concat(partie ? ["--partie", partie] : []), { encoding: "utf8" }));
+const REGLES = regles("demo");
+const SV = { ".sv": "timestamp" };
+const neuve = (donnees = {}) => creer({ regles: REGLES, donnees });
+const ok = (b, uid, ch, val) => b.ecrire(uid, [[ch.split("/"), val]]).ok;
+const salon = (hote = "H", extra = {}) => Object.assign({ status: "waiting", maj: SV, settings: { host_id: hote, version: "1.0" }, players: { [hote]: { name: "HOTE", score: 0, last_seen: SV, arrivee: SV } } }, extra);
+
+test("le bloc ne contient que la clé du jeu, identifiants réservés refusés", () => {
+  assert.deepStrictEqual(Object.keys(REGLES.rules), ["demo"]);
+  assert.ok(!JSON.stringify(REGLES).includes("__JEU__"));
+  for (const j of ["socle", "v7", "lobbies", "Remomy", ""]) assert.throws(() => execFileSync("python3", [path.join(RACINE, "outils/regles_jeu.py"), j], { stdio: "pipe" }));
+});
+
+test("création d'un salon : par son hôte seulement, code à 4 chiffres", () => {
+  const b = neuve();
+  assert.ok(!ok(b, null, "demo/lobbies/1234", salon()), "sans connexion");
+  assert.ok(!ok(b, "A", "demo/lobbies/1234", salon("H")), "hôte = un autre");
+  assert.ok(!ok(b, "H", "demo/lobbies/12a4", salon()), "code");
+  assert.ok(ok(b, "H", "demo/lobbies/1234", salon()));
+  assert.ok(!ok(b, "A", "demo/lobbies/1234", salon("A")), "salon existant d'un autre");
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/settings/version", "9"), "réglages : hôte seulement");
+  assert.ok(ok(b, "H", "demo/lobbies/1234/settings/version", "2"));
+  assert.ok(!ok(b, "H", "demo/lobbies/1234/settings", { version: "2" }), "host_id obligatoire");
+});
+
+test("entrer : salon public ; salon protégé avec la bonne preuve seulement", () => {
+  const b = neuve();
+  ok(b, "H", "demo/lobbies/1234", salon());
+  assert.ok(ok(b, "A", "demo/lobbies/1234/players/A", { name: "LEA", score: 0, last_seen: SV }));
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/players/B", { name: "X" }), "pas pour un autre");
+  assert.ok(!ok(b, "B", "demo/lobbies/9999/players/B", { name: "X" }), "salon inexistant");
+  assert.ok(b.peutLire("A", ["demo", "lobbies", "1234"]) && !b.peutLire("C", ["demo", "lobbies", "1234"]), "lecture : membres seulement");
+  ok(b, "H", "demo/lobbies/5678", salon()); assert.ok(ok(b, "H", "demo/secrets/5678", "abc"));
+  assert.ok(!ok(b, "C", "demo/secrets/5678", "zzz"), "secret : hôte seulement");
+  assert.ok(!ok(b, "C", "demo/lobbies/5678/players/C", { name: "C" }), "sans preuve");
+  assert.ok(!ok(b, "C", "demo/lobbies/5678/players/C", { name: "C", preuve: "faux" }), "mauvaise preuve");
+  assert.ok(ok(b, "C", "demo/lobbies/5678/players/C", { name: "C", preuve: "abc" }));
+});
+
+test("hôte : relais seulement si l'hôte est inactif ; signe de vie des joueurs", () => {
+  const b = neuve(); const t = Date.now();
+  b.admin(["demo", "lobbies", "1234"], { status: "waiting", maj: t, settings: { host_id: "H", version: "1" }, players: { H: { name: "H", last_seen: t }, A: { name: "A", last_seen: t } } });
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/settings/host_id", "A"), "hôte actif");
+  assert.ok(ok(b, "A", "demo/lobbies/1234/maj", SV), "signe de vie d'un joueur");
+  assert.ok(!ok(b, "Z", "demo/lobbies/1234/maj", SV), "pas d'un inconnu");
+  b.admin(["demo", "lobbies", "1234", "players", "H", "last_seen"], t - 20000);
+  assert.ok(ok(b, "A", "demo/lobbies/1234/settings/host_id", "A"), "hôte inactif : relais");
+  assert.ok(!ok(b, "Z", "demo/lobbies/1234/settings/host_id", "Z"), "pas un inconnu");
+  b.admin(["demo", "lobbies", "1234", "players", "H", "last_seen"], t - 30000);
+  assert.ok(ok(b, "A", "demo/lobbies/1234/players/H", null), "joueur parti depuis 25 s : retiré par un autre");
+  assert.ok(!ok(b, "H", "demo/lobbies/1234/players/A", null), "joueur actif : pas retiré par un autre");
+});
+
+test("spectateurs et demandes d'entrée en cours de partie", () => {
+  const b = neuve();
+  ok(b, "H", "demo/lobbies/1234", salon("H", { status: "playing" }));
+  assert.ok(!ok(b, "S", "demo/lobbies/1234/spectateurs/S", { name: "S" }), "partie en cours : pas d'entrée directe");
+  assert.ok(ok(b, "S", "demo/demandes/1234/S", { name: "S", t: SV }), "demande");
+  assert.ok(!ok(b, "S", "demo/demandes/1234/S", { name: "S", t: SV, autre: 1 }), "champs connus");
+  assert.ok(b.peutLire("H", ["demo", "demandes", "1234"]) && !b.peutLire("S", ["demo", "demandes", "1234"]) && b.peutLire("S", ["demo", "demandes", "1234", "S"]));
+  assert.ok(ok(b, "H", "demo/lobbies/1234/spectateurs/S", { name: "S", last_seen: SV }), "l'hôte accepte");
+  assert.ok(ok(b, "H", "demo/demandes/1234/S", null), "et efface la demande");
+  assert.ok(b.peutLire("S", ["demo", "lobbies", "1234"]), "le spectateur lit le salon");
+  ok(b, "H", "demo/lobbies/1234/status", "waiting");
+  assert.ok(ok(b, "T", "demo/lobbies/1234/spectateurs/T", { name: "T" }), "salon en attente : spectateur direct");
+});
+
+test("données de partie : donnees/<uid> par son joueur ; partie : règles fournies par le jeu", () => {
+  const fs = require("fs"), os = require("os"), f = path.join(os.tmpdir(), `partie_${process.pid}.json`);
+  fs.writeFileSync(f, JSON.stringify({ coups: { $k: { ".write": "auth != null && data.parent().parent().parent().child('players/' + auth.uid).exists()" } } }));
+  const b = creer({ regles: regles("demo", f), donnees: {} }); fs.unlinkSync(f);
+  ok(b, "H", "demo/lobbies/1234", salon()); ok(b, "A", "demo/lobbies/1234/players/A", { name: "A" });
+  assert.ok(ok(b, "A", "demo/lobbies/1234/donnees/A", { x: 1 }));
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/donnees/H", { x: 1 }));
+  assert.ok(!ok(b, "Z", "demo/lobbies/1234/donnees/Z", { x: 1 }), "pas membre");
+  assert.ok(ok(b, "A", "demo/lobbies/1234/partie/coups/1", "A"), "règle du jeu");
+  assert.ok(!ok(b, "Z", "demo/lobbies/1234/partie/coups/2", "Z"));
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/partie/autre", 1), "rien d'autre sans règle");
+});
+
+test("liste publique : l'hôte la tient à jour ; entrée abandonnée reprise par un autre", () => {
+  const b = neuve(); const t = Date.now();
+  const idx = { owner: "H", hote: "HOTE", nb: 1, prive: false, visible: true, status: "waiting", version: "1", maj: SV };
+  assert.ok(ok(b, "H", "demo/index/1234", idx));
+  assert.ok(!ok(b, "A", "demo/index/1234", Object.assign({}, idx, { owner: "A" })), "entrée active d'un autre");
+  assert.ok(!ok(b, "H", "demo/index/1234/nb", 9), "8 joueurs au plus");
+  assert.ok(!ok(b, "H", "demo/index/1234/autre", 1));
+  b.admin(["demo", "index", "1234", "maj"], t - 60000);
+  assert.ok(ok(b, "A", "demo/index/1234", Object.assign({}, idx, { owner: "A" })), "abandonnée");
+});

@@ -1,8 +1,10 @@
 /* Socle — compte, pseudo et amis communs à tous les jeux (repris de SMOUT : FB, Compte, Pseudos, Amis), rangés sous /socle.
    Sans compte : un joueur anonyme par appareil. « Créer un compte » rattache ce joueur à l'e-mail (même identifiant) ;
    « Se connecter » ailleurs reprend ce joueur. Même projet Firebase que SMOUT : même e-mail = même joueur dans tous les jeux.
-   Première connexion d'un joueur de SMOUT : son pseudo, son code ami, ses amis et ses demandes sont recopiés depuis /v7
-   (lecture seule : rien n'est jamais écrit sous /v7). Session (connexion, pseudo) commune aux jeux : clé socle_session.
+   Première connexion d'un ancien joueur de SMOUT : son pseudo, son code ami, ses amis et ses demandes sont recopiés depuis /v7.
+   Depuis SMOUT 11.6, les données de SMOUT sont sous /smout et /v7 est son archive en lecture seule ; le compte public
+   (pseudos, codes amis, profils, amis, demandes) n'a pas été copié sous /smout (il est sous /socle depuis SMOUT 11.5) :
+   les anciens comptes se lisent donc toujours sous /v7. Rien n'est jamais écrit sous /v7 ni sous /smout. Session (connexion, pseudo) commune aux jeux : clé socle_session.
    Avancement d'un jeu (ses clés de stockage) copié sous /socle/comptes/<uid>/<jeu>, envoyé quand il change, relu au chargement. */
 "use strict";
 var Socle = globalThis.Socle = globalThis.Socle || {};
@@ -72,11 +74,11 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       if (uid && uid !== this.uid && this.uid) Amis.reinitialiser();
       this.jetonId = t; this.refresh = r; this.uid = uid; this.expire = Date.now() / 1000 + Number(exp);
     },
-    // chemin relatif à /socle, ou absolu s'il commence par « / » (lecture de /v7 pour la reprise de SMOUT)
+    // chemin relatif à /socle, ou absolu s'il commence par « / » (lecture de /v7 pour la reprise de SMOUT ; dossier du jeu : salons)
     url(path, t) { const p = path.startsWith("/") ? path.slice(1) : `${RACINE}/${path}`; return `${URLS.base}${p}.json?auth=${t}`; },
     async req(method, path, data) {
       if (!path || path.endsWith("/") || path.includes("//")) return { ok: false };
-      if (method !== "GET" && path.startsWith("/")) return { ok: false };  // jamais d'écriture hors de /socle
+      if (method !== "GET" && path.startsWith("/") && !(Socle.jeu && path.startsWith(`/${Socle.jeu.id}/`))) return { ok: false };  // écriture : /socle et le dossier du jeu seulement
       try {
         const t = await this.jeton(); if (!t) return { ok: false };
         const avant = Date.now();

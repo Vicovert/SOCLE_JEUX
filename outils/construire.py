@@ -3,7 +3,7 @@ Usage : python3 outils/construire.py dist"""
 import os, shutil, sys
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ORDRE = ["couleurs.js", "themes.js", "config.js", "dom.js", "ecrans.js", "compte.js", "profil.js"]
+ORDRE = ["couleurs.js", "themes.js", "config.js", "dom.js", "ecrans.js", "compte.js", "profil.js", "salons.js"]
 
 def construire(sortie):
     os.makedirs(sortie, exist_ok=True)

@@ -333,3 +333,38 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .bulle-pseudo.ok { background: var(--succes); color: #0b1a10; } .bulle-pseudo.ok::after { border-bottom-color: var(--succes); }
 .bulle-pseudo.cache { display: none; }
 .btn-deconnexion { width: 40px; height: 40px; flex: none; border: 1.5px solid color-mix(in srgb, var(--danger) 50%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+/* salons multijoueur (repris de SMOUT 10.0) : écran Multijoueur, rejoindre, salon */
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.action { border: 0; border-radius: 18px; padding: 22px 22px 20px; min-height: 112px; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; transition: transform .08s; }
+.action:active { transform: scale(.98); }
+.action .t { font-family: var(--f-titre); font-size: 26px; line-height: 1.05; }
+.action .s { font-size: 14px; opacity: .85; }
+.action.a-rejoindre { background: var(--bien); color: var(--sur-bien); }
+.action.a-creer { background: var(--mal); color: var(--sur-mal); }
+.page-multi .rg-titre { margin: 4px 2px 14px; }
+.page-multi .action { flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; min-height: 104px; padding: 20px 22px; }
+.page-multi .action .ico { width: 48px; height: 48px; flex: none; border-radius: 14px; background: rgba(0,0,0,.14); display: flex; align-items: center; justify-content: center; }
+.page-multi .action .ico svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.page-multi .action > div { display: flex; flex-direction: column; gap: 6px; }
+@media (min-width: 761px) { .page-multi .action { min-height: 140px; } }
+.rejoindre { gap: 12px; margin-top: 14px; background: var(--panneau); border-radius: 16px; padding: 12px 12px 12px 18px; flex-wrap: wrap; }
+.rejoindre > .gras { font-size: 16px; flex-basis: 100%; }
+@media (min-width: 620px) { .rejoindre > .gras { flex-basis: auto; } }
+.rg-seg.rg-seg-texte button { font-family: var(--f-texte); font-size: 15px; font-weight: 600; padding: 8px 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.rg-seg.rg-seg-texte button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+.salon-tete { gap: 16px; align-items: flex-start; flex-wrap: nowrap; }
+.joueur.plein { background: color-mix(in srgb, var(--jc) 16%, var(--tuile)); box-shadow: inset 4px 0 0 var(--jc); }
+.joueur .hote svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+.joueur.libre { box-shadow: inset 0 0 0 1.5px var(--bordure); background: none; height: 44px; justify-content: flex-start; }
+.joueur.libre .n { font-weight: 500; font-size: 15px; }
+@media (max-width: 600px) {
+  .salon-tete .code-boite { padding: 10px 12px; gap: 10px; }
+  .salon-tete .code-boite .chiffres { font-size: 26px !important; }
+  .salon-tete .titre { font-size: 26px !important; }
+}
+@media (max-width: 520px) { .salon-joueurs { width: 100% !important; } }
+@media (max-width: 760px) { .barre-lancer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin: 0 !important; padding: 14px 16px 16px; background: linear-gradient(transparent, var(--fond) 32%); pointer-events: none; } .barre-lancer > * { pointer-events: auto; } .page:has(.barre-lancer) { padding-bottom: 90px; } }
+.demandes-salon { position: fixed; right: 16px; bottom: 16px; z-index: 40; width: min(340px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; }
+.demandes-salon .demande { background: var(--panneau); box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 0 0 1.5px var(--mal); }
+.liste-salons, .page-multi, .joueur, .carte-salon { user-select: none; -webkit-user-select: none; }
