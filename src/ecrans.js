@@ -1,5 +1,6 @@
 /* Socle — écrans communs : accueil (gabarit), Réglages, Thèmes, créateur de thème (repris de SMOUT, sans rien du Motus ni du compte).
-   Un jeu s'enregistre avec Socle.demarrer({ id, nom, version, slogan, logo, entrees, reglagesJeu?, statistiques? }). */
+   Un jeu s'enregistre avec Socle.demarrer({ id, nom, version, slogan, logo, entrees, reglagesJeu?, statistiques?, retour? }),
+   ou seulement Socle.brancher(jeu) pour garder ses propres écrans (thème, compte, amis, synchro, sans accueil ni écouteur du retour). */
 "use strict";
 var Socle = globalThis.Socle = globalThis.Socle || {};
 (function () {
@@ -8,7 +9,14 @@ const nomTheme = n => Socle.NOMS_THEMES[n] || (n === n.toUpperCase() ? n.charAt(
 const roundRect = (ctx, x, y, w, h_, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h_, r); };
 
 /* ---- démarrage et accueil */
+// Socle.brancher(jeu) : le socle sans ses écrans (le jeu garde les siens) : thème, compte, amis, synchronisation.
+// Aucun écouteur de retour du téléphone, aucun écran dessiné. Socle.demarrer = brancher + retour du téléphone + accueil.
+Socle.brancher = jeu => {
+  Socle.jeu = jeu; Socle.choisirJeu(jeu.id); Socle.chargerTheme();
+  if (Socle.Compte) { Socle.Compte.demarrer(); Socle.Amis.demarrer(); if (Socle.Compte.email()) Socle.FB.jeton().then(t => t && Socle.FB.synchro()); }
+};
 Socle.demarrer = jeu => {
+  if (jeu.retour !== false) installerRetour();   // demarrer({ retour: false }) : le jeu gère lui-même le bouton retour
   Socle.jeu = jeu; Socle.choisirJeu(jeu.id); Socle.chargerTheme(); Socle.accueil();
   if (Socle.Compte) { Socle.Compte.demarrer(); Socle.Amis.demarrer(); if (Socle.Compte.email()) Socle.FB.jeton().then(t => t && Socle.FB.synchro()); }
 };
@@ -157,7 +165,9 @@ function nuancier(onchange) {
 Socle.nommerEcran(Socle.themes, "Thèmes");
 
 /* ---- retour du téléphone : revient à l'écran précédent (ou demande confirmation en partie) au lieu de fermer la page */
-{
+let retourInstalle = false;
+function installerRetour() {
+  if (retourInstalle) return; retourInstalle = true;
   const armer = () => { if (!history.state || history.state.socle !== 1) history.pushState({ socle: 1 }, ""); };
   addEventListener("pointerdown", armer, { once: true, capture: true });
   addEventListener("keydown", armer, { once: true, capture: true });

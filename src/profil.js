@@ -110,28 +110,37 @@ function panneauProfil(onglet = "amis", apres = null) {
       h("div.t2", { style: { fontSize: "13px" } }, "Les amis suivent ton compte : tu les retrouves sur tous tes appareils et dans tous les jeux."),
       bouton("Se connecter ou créer un compte", () => { fermer(); ouvrirCompte(apres || Socle.accueil); }, { largeur: 290, hauteur: 42 })];
     const lblCode = h("div.c", {}, Amis.code || "······"), champ = h("input.champ.mono", { placeholder: "CODE AMI", maxlength: 6, style: { flex: 1, minWidth: 0, height: "44px" } });
-    const msg = h("div.gras", { style: { minHeight: "18px", fontSize: "13px" } }), zoneDem = h("div.col", { style: { gap: "4px" } }), zoneAmis = h("div.col", { style: { gap: "4px" } });
+    const msg = h("div.gras", { style: { minHeight: "18px", fontSize: "13px" } }), zoneJeu = h("div.col.zone-jeu", { style: { gap: "4px" } }), zoneDem = h("div.col", { style: { gap: "4px" } }), zoneAmis = h("div.col", { style: { gap: "4px" } });
     champ.addEventListener("input", () => { champ.value = champ.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6); });
     const ajouter = async () => { if (!champ.value) return; msg.style.color = "var(--danger)"; const e = await Amis.ajouter(champ.value);
       if (e && !e.startsWith("✓")) msg.textContent = e; else { msg.style.color = "var(--succes)"; msg.textContent = e ? e.slice(2) + " ✓" : "Demande envoyée ✓"; champ.value = ""; dessiner(); } };
     champ.addEventListener("keydown", e => e.key === "Enter" && ajouter());
-    const ligne = (n, i, st, cls, act) => h("div.ti-ami", {}, avatar(n, 34, i), h("div", { style: { minWidth: 0 } }, h("div.n", {}, capitaliser(n)), h("div.st", {}, h("span.pt." + cls), st)), h("div.act", {}, ...[].concat(act || [])));
+    // options du jeu pour le panneau (Socle.demarrer/brancher({ amis: { statut, actions, ouvrir, sections, notifications, bandeau, profil } })) : toutes facultatives
+    const ja = () => (Socle.jeu && Socle.jeu.amis) || {};
+    const ctx = () => ({ fermer, rafraichir: () => dessinerAmis && dessinerAmis() });
+    const ligne = (n, i, st, cls, act, ouvrir) => {
+      const av = avatar(n, 34, i, ouvrir), nom = h("div", { style: { minWidth: 0, cursor: ouvrir ? "pointer" : null }, onclick: ouvrir }, h("div.n", {}, capitaliser(n)), h("div.st", {}, h("span.pt." + cls), st));
+      return h("div.ti-ami" + (ouvrir ? ".ouvrable" : ""), {}, av, nom, h("div.act", {}, ...[].concat(act || [])));
+    };
     async function dessiner() {
       if (!Amis.code) await Amis.assurerProfil(); lblCode.textContent = Amis.code || "······";
       await Amis.charger(); await Amis.relever();
       if (!ouvert || dessinerAmis !== dessiner) return;
+      if (ja().sections) { let x = []; try { x = [].concat(ja().sections(ctx()) || []).filter(Boolean); } catch (e) {} zoneJeu.replaceChildren(...x); }
       const dem = Object.entries(Amis.demandes);
       zoneDem.replaceChildren(...(dem.length ? [h("div.ti-sect", {}, `Demandes reçues (${dem.length})`), ...dem.map(([u, x], i) => ligne(x.pseudo || "?", i + 2, "veut être ton ami", "off",
         [bouton("Accepter", async () => { await Amis.accepter(u); dessiner(); }, { largeur: 92 }), bouton("Refuser", async () => { await Amis.refuser(u); dessiner(); }, { variante: "discret", largeur: 86 })]))] : []));
       const ids = Object.keys(Amis.liste).sort((a, b) => Number(Amis.statut(Amis.profils[b])[2]) - Number(Amis.statut(Amis.profils[a])[2]));
       zoneAmis.replaceChildren(h("div.ti-sect", {}, `Mes amis (${ids.length})`), ...(ids.length ? ids.map((u, i) => { const p = Amis.profils[u] || {}, [st, cls] = Amis.statut(p);
         const act = h("button.lien.retirer-ami", { style: { color: "var(--texte2)", fontSize: "13px" }, onclick: async () => { if (await confirmer("Retirer cet ami ?", `${capitaliser(p.pseudo || "?")} ne sera plus dans ta liste (et toi plus dans la sienne).`, "Retirer")) { await Amis.retirer(u); dessiner(); } } }, "Retirer");
-        return ligne(p.pseudo || "?", i, st, cls, act); }) : [h("div.t2", { style: { fontSize: "13px" } }, "Pas encore d'amis : donne ton code ami ou entre celui d'un ami.")]));
+        let plus = []; if (ja().actions) { try { plus = [].concat(ja().actions(u, p, ctx()) || []).filter(Boolean); } catch (e) {} }
+        const ouvrir = ja().ouvrir ? () => { try { ja().ouvrir(u, p, ctx()); } catch (e) {} } : null;
+        return ligne(p.pseudo || "?", i, st, cls, [...plus, act], ouvrir); }) : [h("div.t2", { style: { fontSize: "13px" } }, "Pas encore d'amis : donne ton code ami ou entre celui d'un ami.")]));
     }
     dessinerAmis = dessiner; dessiner();
     return [h("div.ti-code.code-ami", {}, h("div", { style: { flex: 1 } }, h("div.ti-sect", { style: { margin: 0 } }, "Mon code ami"), lblCode),
         icone("copier", () => { navigator.clipboard?.writeText(Amis.code); msg.style.color = "var(--succes)"; msg.textContent = "Code copié ✓"; }, true, "Copier")),
-      h("div.ligne.ecran-amis", { style: { gap: "8px" } }, champ, bouton("Ajouter", ajouter, { largeur: 96, hauteur: 44 })), msg, zoneDem, zoneAmis];
+      h("div.ligne.ecran-amis", { style: { gap: "8px" } }, champ, bouton("Ajouter", ajouter, { largeur: 96, hauteur: 44 })), msg, zoneJeu, zoneDem, zoneAmis];
   }
   const minuteur = setInterval(() => { if (ouvert && dessinerAmis) dessinerAmis(); }, 8000);
   montrer(onglet);
@@ -184,13 +193,16 @@ Socle.ouvrirCompte = ouvrirCompte;
 
 // bandeau en haut de l'écran (sauf en pleine partie) : demande d'ami reçue
 function majBandeau() {
-  let b = document.querySelector(".bandeau-inv"); const fermer = () => { if (b) b.remove(); };
+  let b = document.querySelector(".bandeau-ami"); const fermer = () => { if (b) b.remove(); };
   if (Socle.enJeu || !Amis.actif() || document.querySelector(".tiroir-profil")) return fermer();
+  // bandeau propre au jeu (ex. invitation à un salon) : s'il en affiche un (renvoie vrai), celui des demandes d'ami attend
+  const ja = (Socle.jeu && Socle.jeu.amis) || {};
+  if (ja.bandeau) { let pris = false; try { pris = !!ja.bandeau(); } catch (e) {} if (pris) return fermer(); }
   const dem = Object.entries(Amis.demandes).find(([u]) => !Amis.vues.has("d" + u));
   if (!dem) return fermer();
   const cle = "d" + dem[0]; if (b && b.dataset.cle === cle) return; fermer();
   const nom = capitaliser(dem[1].pseudo || "?");
-  b = h("div.bandeau-inv", { "data-cle": cle }, avatar(nom, 34, 1), h("div.txt", {}, h("b", {}, nom), " veut être ton ami"),
+  b = h("div.bandeau-inv.bandeau-ami", { "data-cle": cle }, avatar(nom, 34, 1), h("div.txt", {}, h("b", {}, nom), " veut être ton ami"),
     bouton("Voir", () => { Amis.vues.add(cle); b.remove(); panneauProfil("amis"); }, { largeur: 110 }),
     bouton("Ignorer", () => { Amis.vues.add(cle); b.remove(); majBandeau(); }, { variante: "discret", largeur: 96 }));
   document.body.append(b);
