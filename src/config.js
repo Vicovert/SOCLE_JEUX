@@ -1,5 +1,5 @@
 /* Socle — réglages enregistrés dans le navigateur, et thème (appliquerTheme repris de SMOUT).
-   Clés : socle_config (réglages communs : thème, thèmes perso) ; <jeu>_config (réglages d'un jeu).
+   Clés : <jeu>_config (réglages d'un jeu, thème et thèmes perso compris : un thème par jeu) ; socle_config (avant le choix du jeu).
    Un stockage absent, plein ou corrompu ne fait jamais planter : on retombe sur les valeurs par défaut. */
 "use strict";
 var Socle = globalThis.Socle = globalThis.Socle || {};
@@ -18,6 +18,8 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
   }
   const lire = lecteur("socle_config");
   Socle.config = { lire, maj: ecriveur("socle_config", lire, true), apresMaj: f => { apres.push(f); } };
+  // au démarrage d'un jeu, le thème est enregistré avec ses réglages (un thème par jeu, jamais commun)
+  Socle.choisirJeu = id => { const l = lecteur(id + "_config"); Socle.config = { lire: l, maj: ecriveur(id + "_config", l, true), apresMaj: Socle.config.apresMaj }; };
   Socle.configJeu = jeu => { const l = lecteur(jeu + "_config"); return { lire: l, maj: ecriveur(jeu + "_config", l, false) }; };
 
   Socle.P = {}; Socle.themeActuel = null;

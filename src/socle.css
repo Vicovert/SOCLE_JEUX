@@ -10,6 +10,8 @@
 * { box-sizing: border-box; }
 html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font-family: var(--f-texte); font-size: 15px; }
+html, body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+input, textarea { user-select: text; -webkit-user-select: text; }
 body { overflow-x: hidden; -webkit-font-smoothing: antialiased; }
 button { font: inherit; }
 svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

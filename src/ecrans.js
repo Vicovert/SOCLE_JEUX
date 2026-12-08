@@ -8,10 +8,10 @@ const nomTheme = n => Socle.NOMS_THEMES[n] || (n === n.toUpperCase() ? n.charAt(
 const roundRect = (ctx, x, y, w, h_, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h_, r); };
 
 /* ---- démarrage et accueil */
-Socle.demarrer = jeu => { Socle.jeu = jeu; Socle.chargerTheme(); Socle.accueil(); };
+Socle.demarrer = jeu => { Socle.jeu = jeu; Socle.choisirJeu(jeu.id); Socle.chargerTheme(); Socle.accueil(); };
 Socle.accueil = function accueil() {
   const j = Socle.jeu;
-  const carte = e => h("button.carte-menu" + (e.classe || ""), { onclick: e.action }, h("div", {}, h("div.t", {}, e.titre), h("div.s", {}, e.sousTitre)), h("span.chevron", { html: svg("chevron", 22) }));
+  const carte = e => h("button.carte-menu" + (e.classe || ""), { onclick: e.action }, h("div", {}, h("div.t", {}, e.titre), e.sousTitre ? h("div.s", {}, e.sousTitre) : null), h("span.chevron", { html: svg("chevron", 22) }));
   const lignes = []; for (let i = 0; i < j.entrees.length; i += 2) lignes.push(h("div.menu-ligne", {}, ...j.entrees.slice(i, i + 2).map(carte)));
   ecran(
     h("div.ligne", { style: { justifyContent: "flex-end", gap: "16px", padding: "22px 28px 0" } },
@@ -20,17 +20,15 @@ Socle.accueil = function accueil() {
       j.statistiques ? icone("stats", () => j.statistiques(), true, "Statistiques") : null,
       icone("engrenage", () => Socle.reglages(), true, "Réglages")),
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "16px 0 28px" } },
-      j.logo(), h("div.t2", { style: { fontSize: "19px", margin: "0 0 22px" } }, j.slogan), ...lignes));
+      j.logo(), ...(j.slogan ? [h("div.t2", { style: { fontSize: "19px", margin: "0 0 22px" } }, j.slogan)] : []), ...lignes));
   Socle.enAccueil = true;
 };
 Socle.nommerEcran(Socle.accueil, "Accueil");
 
-/* ---- Réglages : section « Apparence » du socle, puis celle du jeu */
+/* ---- Réglages : ceux du jeu (le thème se choisit avec la palette de l'accueil) */
 Socle.reglages = function reglages() {
   const page = h("div.rg.page-reglages", {}, h("div.rg-titre", {}, "Réglages"));
   ecran(entete("", Socle.accueil), page);
-  page.append(...groupeReglages("Apparence", ligneReglage("palette", "Thème",
-    h("button.rg-puce", { type: "button", onclick: () => Socle.themes() }, nomTheme(Socle.themeActuel)), { desc: "Commun à tous tes jeux" })));
   const extra = Socle.jeu.reglagesJeu && Socle.jeu.reglagesJeu();
   if (extra) page.append(...[].concat(extra));
 };

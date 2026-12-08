@@ -15,6 +15,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert.ok((await texte()).includes("DÉMO"), "logo");
   assert.strictEqual((await p.$$(".carte-menu")).length, 2, "2 cartes d'entrée");
   assert.strictEqual((await p.$$(".avatar")).length, 0, "aucun avatar");
+  assert.strictEqual(await p.evaluate(() => getComputedStyle(document.body).userSelect), "none", "texte non sélectionnable");
+  assert.ok(!(await texte()).includes("Un faux jeu"), "le slogan ne s'affiche plus");
 
   // thèmes : choisir un autre thème, l'appliquer, recharger : il est conservé
   await p.click('[aria-label="Thèmes"]'); await sleep(200);
@@ -24,7 +26,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluate(() => [...document.querySelectorAll("button")].find(x => /Appliquer/.test(x.textContent)).click()); await sleep(200);
   const apres = await p.evaluate(() => Socle.themeActuel);
   assert.notStrictEqual(apres, avant, "le thème a changé");
-  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.socle_config).theme), apres, "enregistré dans socle_config");
+  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.demo_config).theme), apres, "enregistré avec les réglages du jeu (un thème par jeu)");
   await p.reload({ waitUntil: "networkidle0" });
   assert.strictEqual(await p.evaluate(() => Socle.themeActuel), apres, "thème conservé après rechargement");
 
