@@ -1,7 +1,7 @@
 /* Faux jeu qui utilise le socle (sert aux tests). */
 const { h, interrupteur, ligneReglage, groupeReglages } = Socle.dom;
 Socle.demarrer({
-  id: "demo", nom: "DÉMO", version: "0.0", slogan: "Un faux jeu pour tester le socle.",
+  id: "demo", nom: "DÉMO", version: "0.0",
   logo: () => h("div.titre", { style: { fontSize: "56px" } }, "DÉMO"),
   entrees: [
     { titre: "Premier", sousTitre: "Une première entrée", action: () => {}, classe: ".solo" },

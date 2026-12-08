@@ -16,7 +16,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert.strictEqual((await p.$$(".carte-menu")).length, 2, "2 cartes d'entrée");
   assert.strictEqual((await p.$$(".avatar")).length, 0, "aucun avatar");
   assert.strictEqual(await p.evaluate(() => getComputedStyle(document.body).userSelect), "none", "texte non sélectionnable");
-  assert.ok(!(await texte()).includes("Un faux jeu"), "le slogan ne s'affiche plus");
+  assert.ok(!(await texte()).includes("Un faux jeu"), "pas de slogan quand le jeu n'en donne pas");
 
   // thèmes : choisir un autre thème, l'appliquer, recharger : il est conservé
   await p.click('[aria-label="Thèmes"]'); await sleep(200);
