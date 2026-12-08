@@ -1,13 +1,11 @@
 /* Faux jeu qui utilise le socle (sert aux tests). */
-const { h, ecran, bouton, icone, stepper, segments, interrupteur, caseACocher, ligneReglage, entete } = Socle.dom;
-Socle.chargerTheme();
-ecran(
-  entete("Démo", null),
-  h("div.col", { style: { gap: "14px", padding: "20px" } },
-    bouton("Un bouton", () => {}),
-    stepper(1, 9, 3, 1, () => {}),
-    segments([2, 3, 4], 2, () => {}),
-    interrupteur(true, () => {}),
-    caseACocher("Une case", true, () => {}),
-    ligneReglage("reglages", "Une ligne de réglage", interrupteur(false, () => {}), { desc: "Sous-titre" }),
-    icone("palette", () => {}, true, "Thèmes")));
+const { h, interrupteur, ligneReglage, groupeReglages } = Socle.dom;
+Socle.demarrer({
+  id: "demo", nom: "DÉMO", version: "0.0", slogan: "Un faux jeu pour tester le socle.",
+  logo: () => h("div.titre", { style: { fontSize: "56px" } }, "DÉMO"),
+  entrees: [
+    { titre: "Premier", sousTitre: "Une première entrée", action: () => {}, classe: ".solo" },
+    { titre: "Second", sousTitre: "Une seconde entrée", action: () => {}, classe: ".multi" }],
+  reglagesJeu: () => groupeReglages("Réglage du faux jeu", ligneReglage("reglages", "Une option", interrupteur(true, () => {}))),
+  statistiques: () => {},
+});

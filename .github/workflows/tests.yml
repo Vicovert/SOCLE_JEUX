@@ -1,0 +1,34 @@
+# Tests du socle : 3 jobs en parallèle (règles/logique, écrans, lisibilité des 40 thèmes).
+name: Tests
+on:
+  push:
+    branches: ['travail-*']
+    paths-ignore: ['**.md', 'docs/**', 'claude/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'claude/**']
+jobs:
+  logique:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: tests/lancer.sh logique
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: tests/lancer.sh web
+  themes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: tests/lancer.sh themes

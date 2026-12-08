@@ -7,7 +7,7 @@ const BASE = process.env.SOCLE_SITE || "http://127.0.0.1:8100/";
   const p = await b.newPage(); const erreurs = [];
   p.on("pageerror", e => erreurs.push(String(e))); p.on("console", m => m.type() === "error" && erreurs.push(m.text()));
   await p.setViewport({ width: 390, height: 844 });
-  await p.goto(BASE + "demo/index.html", { waitUntil: "networkidle0" });
+  await p.goto(BASE + "demo/composants.html", { waitUntil: "networkidle0" });
   assert.ok(await p.$("button.btn"), "un bouton");
   assert.ok(await p.$(".stepper"), "un stepper");
   assert.ok(await p.$(".rg-seg"), "des segments");

@@ -1,0 +1,38 @@
+// Écrans communs du socle sur la démo : accueil, thèmes (choix conservé), réglages (section du jeu), retour.
+const puppeteer = require("puppeteer-core");
+const assert = require("node:assert");
+const BASE = process.env.SOCLE_SITE || "http://127.0.0.1:8100/";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
+  const p = await b.newPage(); const erreurs = [];
+  p.on("pageerror", e => erreurs.push(String(e))); p.on("console", m => m.type() === "error" && erreurs.push(m.text()));
+  await p.setViewport({ width: 1000, height: 800 });
+  await p.goto(BASE + "demo/index.html", { waitUntil: "networkidle0" });
+  const texte = () => p.evaluate(() => document.body.innerText);
+
+  // accueil : logo, 2 cartes, aucun avatar (pas de compte en phase 1)
+  assert.ok((await texte()).includes("DÉMO"), "logo");
+  assert.strictEqual((await p.$$(".carte-menu")).length, 2, "2 cartes d'entrée");
+  assert.strictEqual((await p.$$(".avatar")).length, 0, "aucun avatar");
+
+  // thèmes : choisir un autre thème, l'appliquer, recharger : il est conservé
+  await p.click('[aria-label="Thèmes"]'); await sleep(200);
+  const cartes = await p.$$(".carte-theme"); assert.ok(cartes.length >= 40, "40 thèmes listés");
+  const avant = await p.evaluate(() => Socle.themeActuel);
+  await cartes[5].click(); await sleep(200);
+  await p.evaluate(() => [...document.querySelectorAll("button")].find(x => /Appliquer/.test(x.textContent)).click()); await sleep(200);
+  const apres = await p.evaluate(() => Socle.themeActuel);
+  assert.notStrictEqual(apres, avant, "le thème a changé");
+  assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.socle_config).theme), apres, "enregistré dans socle_config");
+  await p.reload({ waitUntil: "networkidle0" });
+  assert.strictEqual(await p.evaluate(() => Socle.themeActuel), apres, "thème conservé après rechargement");
+
+  // réglages : la section du jeu est affichée ; retour à l'accueil
+  await p.click('[aria-label="Réglages"]'); await sleep(200);
+  assert.ok((await texte()).toLowerCase().includes("réglage du faux jeu"), "section du jeu");
+  await p.click(".retour-pill"); await sleep(200);
+  assert.strictEqual((await p.$$(".carte-menu")).length, 2, "retour à l'accueil");
+  assert.deepStrictEqual(erreurs, [], "erreurs console : " + erreurs.join(" | "));
+  await b.close(); console.log("écrans : OK");
+})().catch(e => { console.error("écrans : ÉCHEC", e.message); process.exit(1); });
