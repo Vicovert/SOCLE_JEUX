@@ -1,0 +1,99 @@
+{
+  "rules": {
+    "socle": {
+      "pseudos": {
+        ".read": "auth != null",
+        "$p": {
+          ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && (!root.child('v7/pseudos/' + $p).exists() || root.child('v7/pseudos/' + $p).val() === auth.uid)) || (!newData.exists() && data.val() === auth.uid) || (data.val() === auth.uid && newData.val() === auth.uid))",
+          ".validate": "newData.isString() && $p.length <= 10"
+        }
+      },
+      "codes_amis": {
+        ".read": "auth != null",
+        "$c": {
+          ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && (!root.child('v7/codes_amis/' + $c).exists() || root.child('v7/codes_amis/' + $c).val() === auth.uid)) || (!newData.exists() && data.val() === auth.uid))",
+          ".validate": "$c.matches(/^[A-Z2-9]{6}$/) && newData.isString()"
+        }
+      },
+      "profils": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid",
+          "pseudo": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "code": {
+            ".validate": "newData.isString() && newData.val().length <= 8"
+          },
+          "vu": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+          },
+          "cree": {
+            ".validate": "newData.isNumber()"
+          },
+          "jeu": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{0,20}$/)"
+          },
+          "salon": {
+            ".validate": "newData.isString() && newData.val().length <= 8"
+          },
+          "$autre": {
+            ".validate": false
+          }
+        }
+      },
+      "amis": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$ami": {
+            ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('socle/amis_demandes/' + $uid + '/' + $ami).exists() || root.child('socle/amis/' + $ami + '/' + $uid).exists() || root.child('v7/amis/' + $uid + '/' + $ami).exists())) || (auth.uid === $ami && (!newData.exists() || root.child('socle/amis_demandes/' + $ami + '/' + $uid).exists())))",
+            ".validate": "newData.val() === true && $uid !== $ami"
+          }
+        }
+      },
+      "amis_demandes": {
+        "$cible": {
+          ".read": "auth != null && auth.uid === $cible",
+          "$de": {
+            ".read": "auth != null && auth.uid === $de",
+            ".write": "auth != null && ((auth.uid === $de && $de !== $cible && (!newData.exists() || !root.child('socle/amis/' + $cible + '/' + $de).exists())) || (auth.uid === $cible && (!newData.exists() || root.child('v7/amis_demandes/' + $cible + '/' + $de).exists())))",
+            ".validate": "newData.hasChildren(['pseudo', 't'])",
+            "pseudo": {
+              ".validate": "newData.isString() && newData.val().length <= 30"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+            },
+            "$autre": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "comptes": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "$jeu": {
+            ".validate": "$jeu.matches(/^[a-z0-9_]{1,20}$/) && newData.hasChildren(['maj', 'donnees'])",
+            "maj": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+            },
+            "donnees": {
+              ".validate": "newData.isString() && newData.val().length <= 500000"
+            },
+            "$autre": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "horloge": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+        }
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 G="${1:-tout}"
 CHROME="${CHROME:-/usr/bin/google-chrome}"; export CHROME
-if [ "$G" = "tout" ] || [ "$G" = "logique" ]; then node --test tests/*.test.js; fi
+if [ "$G" = "tout" ] || [ "$G" = "logique" ]; then node --test tests/*.test.js; python3 tests/test_fusion_regles.py; fi
 if [ "$G" = "tout" ] || [ "$G" = "web" ] || [ "$G" = "themes" ]; then
   python3 outils/construire.py dist >/dev/null
   [ -d tests/node_modules ] || (cd tests && npm install --silent)
