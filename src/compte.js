@@ -267,7 +267,8 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
     async ajouter(codeBrut) {
       const code = String(codeBrut || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
       if (code.length !== 6) return "Un code ami fait 6 caractères.";
-      const uid = await FB.get(`codes_amis/${code}`);
+      // ou ancien code de SMOUT d'un joueur qui n'a pas encore ouvert un jeu à jour (comme SMOUT)
+      const uid = await FB.get(`codes_amis/${code}`) || await FB.get(`/v7/codes_amis/${code}`);
       if (!uid) return "Aucun joueur avec ce code.";
       if (uid === FB.uid) return "C'est ton propre code.";
       return this.demander(uid);

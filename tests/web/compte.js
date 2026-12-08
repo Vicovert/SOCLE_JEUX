@@ -71,6 +71,11 @@ V7.v7.codes_amis = { ANCIE2: "S7", COPAI2: "V7AMI" };
   await B.click(".bouton-amis .avatar"); await sleep(300);
   await B.type(".ecran-amis input", codeA); await cliquerTexte(B, ".ecran-amis .btn", "Ajouter");
   await attendre(B, () => document.body.innerText.includes("Demande envoyée"), "demande envoyée");
+  // code ami de SMOUT d'un joueur qui n'a pas encore ouvert un jeu à jour (pas de code sous /socle) : la demande part quand même
+  await B.evaluate(() => { document.querySelector(".ecran-amis input").value = ""; });
+  await B.type(".ecran-amis input", "COPAI2"); await cliquerTexte(B, ".ecran-amis .btn", "Ajouter");
+  { const t0 = Date.now(); while (!((await etat()).socle.amis_demandes || {}).V7AMI && Date.now() - t0 < 6000) await sleep(100); }
+  assert.strictEqual(((await etat()).socle.amis_demandes.V7AMI || {})[(await etat()).socle.pseudos.BOB]?.pseudo, "BOB", "demande au joueur de SMOUT par son ancien code");
 
   // 3. A reçoit la demande (pastille et bandeau), l'accepte : amis des deux côtés
   await attendre(A, () => document.querySelector(".bouton-amis .badge:not(.cache)")?.textContent === "1", "pastille de A", 15000);
@@ -79,7 +84,7 @@ V7.v7.codes_amis = { ANCIE2: "S7", COPAI2: "V7AMI" };
   await cliquerTexte(A, ".ti .btn", "Accepter");
   await attendre(A, () => document.body.innerText.toLowerCase().includes("mes amis (1)"), "ami accepté");
   d = await etat(); const uidB = d.socle.pseudos.BOB;
-  assert.ok(d.socle.amis[uidA][uidB] && d.socle.amis[uidB][uidA], "amis des deux côtés"); assert.ok(!d.socle.amis_demandes, "demande effacée");
+  assert.ok(d.socle.amis[uidA][uidB] && d.socle.amis[uidB][uidA], "amis des deux côtés"); assert.ok(!(d.socle.amis_demandes || {})[uidA], "demande effacée");
   assert.ok(/Bob\s+En ligne/.test(await A.evaluate(() => document.querySelector(".ti").innerText)), "statut de l'ami");
 
   // 4. ancien joueur de SMOUT : connexion, reprise du pseudo, du code, des amis et de la demande ; /v7 intact
