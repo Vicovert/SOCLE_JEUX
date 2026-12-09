@@ -124,9 +124,10 @@ function panneauProfil(onglet = "amis", apres = null) {
     champ.addEventListener("keydown", e => e.key === "Enter" && ajouter());
     // options du jeu pour le panneau (Socle.demarrer/brancher({ amis: { statut, actions, ouvrir, sections, notifications, bandeau, profil } })) : toutes facultatives
     const ja = () => Amis.options();
+    const apresNom = (u, p) => { if (!ja().nom) return null; try { return ja().nom(u, p, ctx()) || null; } catch (e) { return null; } };  // jeu.amis.nom(uid, profil, ctx) : élément après le nom
     const ctx = () => ({ fermer, rafraichir: () => dessinerAmis && dessinerAmis() });
-    const ligne = (n, i, st, cls, act, ouvrir) => {
-      const av = avatar(n, 34, i, ouvrir), nom = h("div", { style: { minWidth: 0, cursor: ouvrir ? "pointer" : null }, onclick: ouvrir }, h("div.n", {}, capitaliser(n)), h("div.st", {}, h("span.pt." + cls), st));
+    const ligne = (n, i, st, cls, act, ouvrir, apres) => {
+      const av = avatar(n, 34, i, ouvrir), nom = h("div", { style: { minWidth: 0, cursor: ouvrir ? "pointer" : null }, onclick: ouvrir }, h("div.n", {}, capitaliser(n), apres || null), h("div.st", {}, h("span.pt." + cls), st));
       return h("div.ti-ami" + (ouvrir ? ".ouvrable" : ""), {}, av, nom, h("div.act", {}, ...[].concat(act || [])));
     };
     async function dessiner() {
@@ -136,14 +137,14 @@ function panneauProfil(onglet = "amis", apres = null) {
       if (ja().sections) { let x = []; try { x = [].concat(ja().sections(ctx()) || []).filter(Boolean); } catch (e) {} zoneJeu.replaceChildren(...x); }
       const dem = Object.entries(Amis.demandes);
       zoneDem.replaceChildren(...(dem.length ? [h("div.ti-sect", {}, `Demandes reçues (${dem.length})`), ...dem.map(([u, x], i) => ligne(x.pseudo || "?", i + 2, "veut être ton ami", "off",
-        [bouton("Accepter", async () => { await Amis.accepter(u); dessiner(); }, { largeur: 92 }), bouton("Refuser", async () => { await Amis.refuser(u); dessiner(); }, { variante: "discret", largeur: 86 })]))] : []));
+        [bouton("Accepter", async () => { await Amis.accepter(u); dessiner(); }, { largeur: 92 }), bouton("Refuser", async () => { await Amis.refuser(u); dessiner(); }, { variante: "discret", largeur: 86 })], null, apresNom(u, x)))] : []));
       const ids = Object.keys(Amis.liste).sort((a, b) => Number(Amis.statut(Amis.profils[b])[2]) - Number(Amis.statut(Amis.profils[a])[2]));
       zoneAmis.replaceChildren(h("div.ti-sect", {}, `Mes amis (${ids.length})`), ...(ids.length ? ids.map((u, i) => { const p = Amis.profils[u] || {}, [st, cls] = Amis.statut(p);
         const act = h("button.lien.retirer-ami", { style: { color: "var(--texte2)", fontSize: "13px" }, onclick: async () => { if (await confirmer("Retirer cet ami ?", `${capitaliser(p.pseudo || "?")} ne sera plus dans ta liste (et toi plus dans la sienne).`, "Retirer")) { await Amis.retirer(u); dessiner(); } } }, "Retirer");
         let plus = []; if (ja().actions) { try { plus = [].concat(ja().actions(u, p, ctx()) || []).filter(Boolean); } catch (e) {} }
         const ouvrir = ja().ouvrir ? () => { try { ja().ouvrir(u, p, ctx()); } catch (e) {} } : null;
         const remplace = plus.some(e => e.classList && e.classList.contains("remplace-retirer"));  // « Rejoindre » / « Inviter » du jeu à la place de « Retirer »
-        return ligne(p.pseudo || "?", i, st, cls, remplace ? plus : [...plus, act], ouvrir); }) : [h("div.t2", { style: { fontSize: "13px" } }, "Pas encore d'amis : donne ton code ami ou entre celui d'un ami.")]));
+        return ligne(p.pseudo || "?", i, st, cls, remplace ? plus : [...plus, act], ouvrir, apresNom(u, p)); }) : [h("div.t2", { style: { fontSize: "13px" } }, "Pas encore d'amis : donne ton code ami ou entre celui d'un ami.")]));
     }
     dessinerAmis = dessiner; dessiner();
     return [h("div.ti-code.code-ami", {}, h("div", { style: { flex: 1 } }, h("div.ti-sect", { style: { margin: 0 } }, "Mon code ami"), lblCode),

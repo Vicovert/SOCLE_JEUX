@@ -26,7 +26,7 @@ Dépôt : Vicovert/SOCLE_JEUX. Les règles de travail détaillées sont celles d
 - Socle 1.7 (comme SMOUT) : bouton « Inviter des amis » + tiroir à droite dans le salon ; panneau Amis : section « Invitations », « Rejoindre » / « Inviter »
   à la place de « Retirer » (élément avec la classe `remplace-retirer`) ; `Socle.pucePseudo(retour)` (puce pseudo de l'écran Multijoueur) ;
   options d'apparence du jeu : `slogan`, `lettresTheme` (5 lettres sur les pastilles de thème), `apercuTheme(ctx, palette, l, h)` (aperçu de thème
-  propre au jeu) ; la roue « Réglages » de l'accueil n'apparaît que si le jeu fournit `reglagesJeu`.
+  propre au jeu) ; Socle 1.8 : `amis.nom(uid, profil, ctx)` (élément après le nom, lignes d'amis et de demandes). la roue « Réglages » de l'accueil n'apparaît que si le jeu fournit `reglagesJeu`.
 - Stockage local : `socle_config` (communs) et `<jeu>_config`. Jamais de clé `smout_*`.
 - Base Firebase partagée : le socle ne possède que `/socle` (ses règles) ; jamais `/lobbies`, `/v5`, `/v7`, `/smout`
   (SMOUT : ses données sont sous `/smout` depuis SMOUT 11.6, `/v7` est son archive en lecture seule, lue pour la reprise
