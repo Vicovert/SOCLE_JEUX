@@ -305,7 +305,7 @@ M.accueil = function multiAccueil() {
     if (!(await rejoindre(pe.code, pe.mdp || "", true, Number(pe.score) || 0))) { M.oublier(); afficherReprise(); informer("Cette partie est terminée ou le salon n'existe plus.", "Partie terminée"); }
   }
   const tuile = (cls, ic, t, st, f) => h("button.action." + cls, { onclick: f }, h("span.ico", { html: svg(ic, 24) }), h("div", {}, h("div.t", {}, t), h("div.s", {}, st)));
-  ecran(h("div.entete", {}, boutonRetour(Socle.accueil, "Accueil"), h("div.milieu"), Socle.boutonProfil ? Socle.boutonProfil() : h("div")),
+  ecran(h("div.entete", {}, boutonRetour(Socle.accueil, "Accueil"), h("div.milieu"), Socle.pucePseudo ? Socle.pucePseudo(M.accueil) : h("div")),
     h("div.centre", { style: { paddingBottom: "40px" } }, h("div.page-multi", { style: { width: "min(800px, 94vw)" } },
       h("div.rg-titre", {}, "Multijoueur"), zoneReprise,
       h("div.actions", {},
@@ -425,13 +425,14 @@ function salon() {
   const ctxSalon = { get code() { return M.lobby; }, get estHote() { return M.estHote; }, get spectateur() { return M.spectateur; }, joueurs: {} };
   let extra = []; if (multi().salon && multi().salon.actions) { try { extra = [].concat(multi().salon.actions(ctxSalon) || []).filter(Boolean); } catch (e) {} }
   const zoneActions = h("div.actions-salon", { style: { display: extra.length ? "flex" : "none", gap: "10px", flexWrap: "wrap", marginTop: "14px" } }, ...extra);
-  const inviter = panneauInviter();
+  let tiroirInviter = null; const btnInviter = bouton("Inviter des amis", () => (tiroirInviter = tiroirInviter || panneauInviter()).ouvrir(), { variante: "secondaire", largeur: 190, hauteur: 44 });
+  btnInviter.classList.add("btn-inviter-amis");
   const panneauPartie = h("div.panneau.salon-partie", { style: { flex: 1, minWidth: "min(300px, 100%)", padding: "22px" } },
     h("div.caps.section", { style: { marginBottom: "10px" } }, "Réglages de la partie"), panneauJeu, noteInvite, zoneActions, h("div.barre-lancer", { style: { marginTop: "18px" } }, lancer));
   ecran(barre, h("div", { style: { padding: "18px 4vw 30px" } },
-    h("div.ligne.salon-tete", {}, h("div", { style: { minWidth: "0" } }, titre, statut), h("div.ligne", { style: { marginLeft: "auto", gap: "12px", flexWrap: "wrap", justifyContent: "flex-end" } }, boite)),
+    h("div.ligne.salon-tete", {}, h("div", { style: { minWidth: "0" } }, titre, statut), h("div.ligne", { style: { marginLeft: "auto", gap: "12px", flexWrap: "wrap", justifyContent: "flex-end" } }, btnInviter, boite)),
     h("div.ligne", { style: { marginTop: "20px", gap: "20px", alignItems: "flex-start", flexWrap: "wrap" } },
-      h("div.panneau.salon-joueurs", { style: { width: "320px", maxWidth: "100%" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "4px" } }, "Joueurs"), slots, nbSpect, inviter.zone),
+      h("div.panneau.salon-joueurs", { style: { width: "320px", maxWidth: "100%" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "4px" } }, "Joueurs"), slots, nbSpect),
       panneauPartie)));
   function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, libres) {
     const cj = Socle.couleurAvatar ? Socle.couleurAvatar(i) : "var(--accent)";
@@ -476,7 +477,6 @@ function salon() {
     M.reglages = ns; M.statut = "playing"; M.majIndex();
     await M.ecrire("PATCH", "", { status: "playing", settings: ns, partie: null, donnees: null });
   }
-  let dernierInviter = 0;
   async function boucle() {
     while (gen === M.gen && M.lobby) {
       const d = await M.lireSalon();
@@ -503,7 +503,7 @@ function salon() {
           else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur ? ["Prendre la place", prendrePlace] : null, nLibres); libreVu = true; }
         });
         ctxSalon.joueurs = p; extra.forEach(e => { if (typeof e.maj === "function") { try { e.maj(ctxSalon); } catch (x) {} } });
-        if (Date.now() - dernierInviter > 10000) { dernierInviter = Date.now(); inviter.maj(new Set(pids)); }
+        btnInviter.classList.toggle("cache", !!M.spectateur);
         statut.textContent = `En attente des joueurs · ${n} sur ${MAX}` + (M.visible ? "" : "  ·  salon privé");
         noteInvite.classList.toggle("cache", M.estHote);
         if (M.estHote) { lancer.className = "btn grand btn-lancer " + (n < 2 ? "discret" : "lancer"); lancer.disabled = n < 2; lancer.textContent = n < 2 ? "En attente d'un 2e joueur…" : "Lancer la partie"; }
@@ -562,22 +562,20 @@ M.entrerParCode = async function (code, invitation = false) {
     }
   });
 };
-// panneau « Inviter des amis » du salon (joueurs avec un compte) : les amis en ligne d'abord, « Inviter » écrit l'invitation
+// panneau « Inviter des amis » du salon (comme SMOUT) : tiroir à droite, amis en ligne d'abord, « Inviter » écrit l'invitation
 function panneauInviter() {
-  const zone = h("div.salon-inviter.cache", { style: { marginTop: "16px" } }), liste = h("div.col", { style: { gap: "2px" } }), invites = new Set();
-  zone.append(h("div.caps.section", { style: { marginBottom: "6px" } }, "Inviter des amis"), liste);
-  async function maj(presents = new Set()) {
-    if (!Socle.Compte || !Socle.Compte.email() || M.spectateur || !M.lobby) { zone.classList.add("cache"); return; }
-    await Socle.Amis.charger();
-    const ids = Object.keys(Socle.Amis.liste).filter(u => !presents.has(u)).sort((a, b) => Number(Socle.Amis.statut(Socle.Amis.profils[b])[2]) - Number(Socle.Amis.statut(Socle.Amis.profils[a])[2]));
-    zone.classList.toggle("cache", !ids.length);
-    liste.replaceChildren(...ids.map((u, i) => {
-      const p = Socle.Amis.profils[u] || {}, [st, cls] = Socle.Amis.statut(p);
-      return h("div.ti-ami", {}, Socle.avatar(p.pseudo || "?", 30, i), h("div", { style: { minWidth: 0 } }, h("div.n", {}, cap(p.pseudo || "?")), h("div.st", {}, h("span.pt." + cls), st)),
-        h("div.act", {}, invites.has(u) ? h("span.t2", { style: { fontSize: "13px" } }, "Invité ✓") : bouton("Inviter", async () => { if (await M.inviter(u)) { invites.add(u); maj(presents); } }, { largeur: 92, hauteur: 34 })));
-    }));
-  }
-  return { zone, maj };
+  const liste = h("div.liste-inv"), t = h("div.tiroir.tiroir-inviter.cache", {}, h("div.tete-tiroir", {}, h("span", {}, "Inviter des amis"), icone("fermer", () => t.classList.add("cache"), false, "Fermer")), liste);
+  const invites = new Set(), A = () => Socle.Amis;
+  t.ouvrir = async () => {
+    t.classList.remove("cache"); await A().charger();
+    const ids = Object.keys(A().liste).sort((a, b) => Number(A().statut(A().profils[b])[2]) - Number(A().statut(A().profils[a])[2]));
+    liste.replaceChildren(...(ids.length ? ids.map((u, i) => { const p = A().profils[u] || {}, [st, cls, on] = A().statut(p), zone = h("div.act");
+      const maj = () => zone.replaceChildren(invites.has(u) ? h("span.t2.invite-ok", { style: { fontSize: "14px", color: "var(--succes)" } }, "Invité ✓")
+        : (b => { b.classList.add("btn-inviter"); return b; })(bouton("Inviter", async () => { if (await M.inviter(u)) { invites.add(u); maj(); } }, { variante: on ? undefined : "discret", largeur: 92 })));
+      maj(); return h("div.ami", {}, Socle.avatar(p.pseudo || "?", 32, i), h("div", {}, h("div.n", {}, cap(p.pseudo || "?")), h("div.st", {}, h("span.pt." + cls), st)), zone); })
+      : [h("div.t2", { style: { fontSize: "14px" } }, Socle.Compte && Socle.Compte.email() ? "Pas encore d'amis : ajoute-les depuis l'écran Amis." : "Crée un compte pour avoir des amis.")]));
+  };
+  document.body.append(t); return t;
 }
 // options du panneau Amis fournies par le module (jeu.amis les remplace une à une) : salon de l'ami, invitations reçues
 const enLigne = p => FB.maintenant() * 1000 - ((p || {}).vu || 0) < 75000;
@@ -596,7 +594,19 @@ function bandeauInvitation() {
 M.optionsAmis = {
   profil: () => ({ salon: M.lobby && !M.spectateur ? String(M.lobby) : "" }),
   statut: p => dansSalon(p) ? [`Dans un salon · ${p.salon}`, "jeu", true] : null,
-  actions: (uid, p, ctx) => dansSalon(p) && p.salon !== M.lobby ? bouton("Rejoindre", () => { ctx.fermer(); M.entrerParCode(p.salon); }, { largeur: 100, hauteur: 34 }) : null,
+  // comme SMOUT : « Rejoindre » (ami en salon) ou « Inviter » (ami en ligne, si je suis dans un salon) prennent la place de « Retirer »
+  actions: (uid, p, ctx) => {
+    const r = b => { b.classList.add("remplace-retirer"); return b; };
+    if (dansSalon(p) && p.salon !== M.lobby) return r(bouton("Rejoindre", () => { ctx.fermer(); M.entrerParCode(p.salon); }, { variante: "discret", largeur: 100 }));
+    if (M.lobby && !M.spectateur && Socle.Amis.statut(p)[2] && (!p.jeu || p.jeu === Socle.jeu.id) && !dansSalon(p)) return r(bouton("Inviter", () => M.inviter(uid), { largeur: 90 }));
+    return null;
+  },
+  sections: ctx => {
+    const inv = Object.entries(Socle.Amis.invitations || {}).filter(([c]) => c !== M.lobby); if (!inv.length) return null;
+    return [h("div.ti-sect", {}, `Invitations (${inv.length})`), ...inv.map(([c, x], i) => h("div.ti-ami", {}, Socle.avatar(x.pseudo || "?", 34, i + 4), h("div", { style: { minWidth: 0 } }, h("div.n", {}, cap(x.pseudo || "?")), h("div.st", {}, h("span.pt.jeu"), `t'invite · salon ${c}`)),
+      h("div.act", {}, bouton("Rejoindre", () => { ctx.fermer(); Socle.Amis.vues.add("i" + c); M.entrerParCode(c, true); }, { largeur: 92 }),
+        bouton("Ignorer", () => { Socle.Amis.vues.add("i" + c); delete Socle.Amis.invitations[c]; FB.ok("DELETE", J(`invitations/${FB.uid}/${c}`)); Socle.Amis.signaler(); ctx.rafraichir(); }, { variante: "discret", largeur: 86 }))))];
+  },
   notifications: () => Object.keys(Socle.Amis.invitations || {}).filter(c => c !== M.lobby).length,
   bandeau: bandeauInvitation,
 };
