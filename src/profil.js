@@ -116,7 +116,7 @@ function panneauProfil(onglet = "amis", apres = null) {
       if (e && !e.startsWith("✓")) msg.textContent = e; else { msg.style.color = "var(--succes)"; msg.textContent = e ? e.slice(2) + " ✓" : "Demande envoyée ✓"; champ.value = ""; dessiner(); } };
     champ.addEventListener("keydown", e => e.key === "Enter" && ajouter());
     // options du jeu pour le panneau (Socle.demarrer/brancher({ amis: { statut, actions, ouvrir, sections, notifications, bandeau, profil } })) : toutes facultatives
-    const ja = () => (Socle.jeu && Socle.jeu.amis) || {};
+    const ja = () => Amis.options();
     const ctx = () => ({ fermer, rafraichir: () => dessinerAmis && dessinerAmis() });
     const ligne = (n, i, st, cls, act, ouvrir) => {
       const av = avatar(n, 34, i, ouvrir), nom = h("div", { style: { minWidth: 0, cursor: ouvrir ? "pointer" : null }, onclick: ouvrir }, h("div.n", {}, capitaliser(n)), h("div.st", {}, h("span.pt." + cls), st));
@@ -194,9 +194,9 @@ Socle.ouvrirCompte = ouvrirCompte;
 // bandeau en haut de l'écran (sauf en pleine partie) : demande d'ami reçue
 function majBandeau() {
   let b = document.querySelector(".bandeau-ami"); const fermer = () => { if (b) b.remove(); };
-  if (Socle.enJeu || !Amis.actif() || document.querySelector(".tiroir-profil")) return fermer();
+  if (Socle.enJeu || !Amis.actif() || document.querySelector(".tiroir-profil")) { document.querySelector(".bandeau-jeu")?.remove(); return fermer(); }
   // bandeau propre au jeu (ex. invitation à un salon) : s'il en affiche un (renvoie vrai), celui des demandes d'ami attend
-  const ja = (Socle.jeu && Socle.jeu.amis) || {};
+  const ja = Amis.options();
   if (ja.bandeau) { let pris = false; try { pris = !!ja.bandeau(); } catch (e) {} if (pris) return fermer(); }
   const dem = Object.entries(Amis.demandes).find(([u]) => !Amis.vues.has("d" + u));
   if (!dem) return fermer();

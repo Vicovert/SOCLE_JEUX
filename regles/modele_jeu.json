@@ -104,6 +104,27 @@
       }
     }
   },
+  "invitations": {
+    "$cible": {
+      ".read": "auth != null && auth.uid === $cible",
+      "$code": {
+        ".write": "auth != null && ((auth.uid === $cible && !newData.exists()) || (newData.child('de').val() === auth.uid && root.child('__JEU__/lobbies/' + $code + '/players/' + auth.uid).exists() && root.child('socle/amis/' + $cible + '/' + auth.uid).exists()) || (!newData.exists() && data.child('de').val() === auth.uid))",
+        ".validate": "$code.matches(/^[0-9]{4}$/) && newData.hasChildren(['de', 'pseudo', 't'])",
+        "de": {
+          ".validate": "newData.isString()"
+        },
+        "pseudo": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+        },
+        "$autre": {
+          ".validate": false
+        }
+      }
+    }
+  },
   "demandes": {
     "$code": {
       ".read": "auth != null && root.child('__JEU__/lobbies/' + $code + '/settings/host_id').val() === auth.uid",

@@ -8,6 +8,12 @@
    - panneau({ valeurs, changer(valeurs) }) : élément des réglages du salon, avec .maj(valeurs, estHote) (appelé à chaque relecture) ;
    - lancer(valeurs, joueurs) : ce qui s'ajoute aux réglages au lancement (graine du tirage, ordre des tours…) ; joueurs : uid des
      joueurs actifs par ordre d'arrivée ;
+   - salon: { actions(ctx) } : éléments ajoutés dans l'écran du salon, au-dessus de « Lancer » (ex. un bouton propre au jeu) ; ctx = { code,
+     estHote, spectateur, joueurs } ; un élément peut avoir .maj(ctx), appelé à chaque relecture du salon ;
+   - reprise() : données du jeu en plus mémorisées avec « Reprendre » (ex. graine d'un tirage) ; rendues dans Socle.Salons.repriseExtra ;
+   - apresInvitation(ami, code) : appelée après l'écriture d'une invitation (ex. notification sur le téléphone) ;
+   Invitations : <jeu>/invitations/<ami>/<code> = { de, pseudo, t } ; panneau « Inviter des amis » dans le salon, bandeau « t'invite » et
+   « Rejoindre » sur la ligne d'un ami qui est dans un salon (options du panneau Amis par défaut ; jeu.amis les remplace une à une).
    - partie() : écran de la partie (status = playing) ; il lit le salon avec Socle.Salons.lireSalon() et revient au salon
      avec Socle.Salons.salon() quand status redevient « waiting » (l'hôte : Socle.Salons.ramenerAuSalon()). */
 "use strict";
@@ -50,7 +56,7 @@ function appliquerFlux(racine, chemin, val) {
 
 /* ---- état commun du salon */
 const M = Socle.Salons = {
-  lobby: "", estHote: false, spectateur: false, score: 0, reglages: {}, mdp: "", visible: true,
+  lobby: "", repriseExtra: null, estHote: false, spectateur: false, score: 0, reglages: {}, mdp: "", visible: true,
   nbJoueurs: 1, statut: "waiting", gen: 0, battement: null, vuOk: 0, dernierRetour: 0, reprise: false,
   MAX, successeur, salonDe, preuveSalon, chemin: J,
   // lecture du salon ; si on n'y figure plus pendant 10 s (salon fermé, exclu après une longue veille) : retour au menu multijoueur
@@ -123,7 +129,12 @@ const M = Socle.Salons = {
   },
   reveiller() { if (this.reveilProg) return; this.reveilProg = setTimeout(() => { this.reveilProg = null; const r = [...this.reveils]; this.reveils.clear(); r.forEach(f => f()); }, 20); },
   // écriture dans le salon (chemin relatif à lobbies/<code>) : la relecture suivante ne se fie pas au flux tant qu'il ne l'a pas montrée
-  ecrire(methode, chemin, val) { if (!this.lobby) return Promise.resolve(false); this.ecrit = Date.now(); return FB.ok(methode, J(`lobbies/${this.lobby}${chemin ? "/" + chemin : ""}`), val); },
+  ecrire(methode, chemin, val) {
+    if (!this.lobby) return Promise.resolve(false);
+    // un spectateur n'écrit rien dans la partie ni dans les données des joueurs (en plus des règles et du garde de FB.req)
+    if (this.spectateur && (/^(partie|donnees)(\/|$)/.test(chemin || "") || (!chemin && val && typeof val === "object" && ("partie" in val || "donnees" in val)))) return Promise.resolve(false);
+    this.ecrit = Date.now(); return FB.ok(methode, J(`lobbies/${this.lobby}${chemin ? "/" + chemin : ""}`), val);
+  },
   // signe de vie toutes les 5 s (et heure du serveur) ; l'hôte tient la liste des salons à jour
   demarrerBattement() {
     if (this.battement) return;
@@ -146,7 +157,13 @@ const M = Socle.Salons = {
     return false;
   },
   // garde le salon en mémoire : si la page se ferme ou plante, « Reprendre » permet d'y revenir
-  memoriser() { if (this.lobby && !this.spectateur) Socle.config.maj({ partie_en_cours: { code: this.lobby, mdp: this.mdp, t: Date.now() / 1000, score: this.score } }); },
+  // multi.reprise() : données du jeu en plus (ex. graine d'un tirage), rendues dans M.repriseExtra quand le joueur « Reprend »
+  memoriser() {
+    if (!this.lobby || this.spectateur) return;
+    const pe = { code: this.lobby, mdp: this.mdp, t: Date.now() / 1000, score: this.score };
+    if (multi().reprise) { try { const x = multi().reprise(); if (x !== undefined) pe.extra = x; } catch (e) {} }
+    Socle.config.maj({ partie_en_cours: pe });
+  },
   oublier() { Socle.config.maj({ partie_en_cours: null }); },
   // hôte inactif ou parti : le premier arrivé des joueurs actifs reprend le rôle ; renvoie l'hôte retenu
   verifierHote(d) {
@@ -169,7 +186,7 @@ const M = Socle.Salons = {
   // mise en pause : on garde sa place (« Reprendre » y ramène) ; un hôte en pause est relayé comme un hôte inactif
   pause() { if (!this.lobby) return; this.memoriser(); this.lobby = ""; this.gen++; this.fermerFlux(); },
   async quitter(keepalive = false) {
-    if (!this.lobby) return; const code = this.lobby; this.lobby = ""; this.gen++; this.fermerFlux(); if (!keepalive) this.oublier();
+    if (!this.lobby) return; const code = this.lobby; this.lobby = ""; this.repriseExtra = null; this.gen++; this.fermerFlux(); if (!keepalive) { this.oublier(); this.signalerSalon(); }
     if (this.spectateur) { this.spectateur = false; await FB.req("DELETE", J(`lobbies/${code}/spectateurs/${FB.uid}`)); return; }
     const d = await FB.get(J(`lobbies/${code}`));
     if (!d) return;
@@ -195,6 +212,7 @@ async function avecPseudo(suite) {
 async function rejoindre(c, motDePasse, silencieux = false, score = null) {
   const joueur = { name: Socle.pseudo(), score: score || 0, last_seen: SV, arrivee: SV }, preuve = await preuveSalon(c, motDePasse);
   if (preuve) joueur.preuve = preuve;
+  if (score === null) M.repriseExtra = null;
   if (score === null) {  // pas pour « Reprendre » (on y a gardé sa place) : partie en cours → demande à l'hôte ; salon plein → spectateur
     const idx = await FB.get(J(`index/${c}`)) || {};
     if (idx.status === "playing") return demanderARegarder(c, motDePasse, preuve);
@@ -204,7 +222,7 @@ async function rejoindre(c, motDePasse, silencieux = false, score = null) {
   const d = await FB.get(J(`lobbies/${c}`)) || {};
   if (Object.keys(d.players || {}).length > MAX) { await FB.ok("DELETE", J(`lobbies/${c}/players/${FB.uid}`)); return entrerSpectateur(c, motDePasse, preuve, silencieux); }
   Object.assign(M, { spectateur: false, estHote: false, lobby: c, score: score || 0, reprise: score !== null, vuOk: Date.now(), mdp: motDePasse, visible: (d.settings || {}).visible !== false });
-  M.demarrerBattement(); salon();
+  M.signalerSalon(); M.demarrerBattement(); salon();
   return true;
 }
 // salon plein (avant la partie) → on entre comme spectateur ; « Prendre la place » dès qu'une place se libère
@@ -283,6 +301,7 @@ M.accueil = function multiAccueil() {
   }
   async function reprendre(pe) {
     if (!(await FB.jeton())) return informer(PAS_DE_RESEAU, "Pas de connexion");
+    M.repriseExtra = pe.extra === undefined ? null : pe.extra;
     if (!(await rejoindre(pe.code, pe.mdp || "", true, Number(pe.score) || 0))) { M.oublier(); afficherReprise(); informer("Cette partie est terminée ou le salon n'existe plus.", "Partie terminée"); }
   }
   const tuile = (cls, ic, t, st, f) => h("button.action." + cls, { onclick: f }, h("span.ico", { html: svg(ic, 24) }), h("div", {}, h("div.t", {}, t), h("div.s", {}, st)));
@@ -370,7 +389,7 @@ function creerSalon() {
       if (!(preuve ? await FB.ok("PUT", J(`secrets/${code}`), preuve) : await FB.ok("DELETE", J(`secrets/${code}`)))) continue;
       const hote = { name: Socle.pseudo(), score: 0, last_seen: SV, arrivee: SV }; if (preuve) hote.preuve = preuve;
       if (await FB.ok("PUT", J(`lobbies/${code}`), { status: "waiting", maj: SV, settings: Object.assign({}, valeurs, { host_id: uid, visible: pub, version: version() }), players: { [uid]: hote } })) {
-        Object.assign(M, { lobby: code, estHote: true, spectateur: false, score: 0, vuOk: Date.now(), nbJoueurs: 1, statut: "waiting", mdp: motDePasse, visible: pub, reprise: false });
+        Object.assign(M, { lobby: code, estHote: true, spectateur: false, score: 0, vuOk: Date.now(), nbJoueurs: 1, statut: "waiting", mdp: motDePasse, visible: pub, reprise: false }); M.signalerSalon();
         M.majIndex(); M.demarrerBattement(); salon(); return;
       }
     }
@@ -402,12 +421,17 @@ function salon() {
   const panneauJeu = multi().panneau ? multi().panneau({ valeurs: Object.assign({}, valeurs), changer }) : h("div");
   const lancer = bouton("Lancer la partie", lancerPartie, { grand: true, largeur: 9999 }); lancer.style.width = "100%"; lancer.disabled = true; lancer.classList.add("btn-lancer");
   const noteInvite = h("div.t2.note-invite", { style: { fontSize: "14px", marginTop: "14px" } }, "L'hôte choisit les réglages.");
+  // éléments du jeu au-dessus de « Lancer » (multi.salon.actions) ; panneau « Inviter des amis » (comptes seulement)
+  const ctxSalon = { get code() { return M.lobby; }, get estHote() { return M.estHote; }, get spectateur() { return M.spectateur; }, joueurs: {} };
+  let extra = []; if (multi().salon && multi().salon.actions) { try { extra = [].concat(multi().salon.actions(ctxSalon) || []).filter(Boolean); } catch (e) {} }
+  const zoneActions = h("div.actions-salon", { style: { display: extra.length ? "flex" : "none", gap: "10px", flexWrap: "wrap", marginTop: "14px" } }, ...extra);
+  const inviter = panneauInviter();
   const panneauPartie = h("div.panneau.salon-partie", { style: { flex: 1, minWidth: "min(300px, 100%)", padding: "22px" } },
-    h("div.caps.section", { style: { marginBottom: "10px" } }, "Réglages de la partie"), panneauJeu, noteInvite, h("div.barre-lancer", { style: { marginTop: "18px" } }, lancer));
+    h("div.caps.section", { style: { marginBottom: "10px" } }, "Réglages de la partie"), panneauJeu, noteInvite, zoneActions, h("div.barre-lancer", { style: { marginTop: "18px" } }, lancer));
   ecran(barre, h("div", { style: { padding: "18px 4vw 30px" } },
     h("div.ligne.salon-tete", {}, h("div", { style: { minWidth: "0" } }, titre, statut), h("div.ligne", { style: { marginLeft: "auto", gap: "12px", flexWrap: "wrap", justifyContent: "flex-end" } }, boite)),
     h("div.ligne", { style: { marginTop: "20px", gap: "20px", alignItems: "flex-start", flexWrap: "wrap" } },
-      h("div.panneau.salon-joueurs", { style: { width: "320px", maxWidth: "100%" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "4px" } }, "Joueurs"), slots, nbSpect),
+      h("div.panneau.salon-joueurs", { style: { width: "320px", maxWidth: "100%" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "4px" } }, "Joueurs"), slots, nbSpect, inviter.zone),
       panneauPartie)));
   function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, libres) {
     const cj = Socle.couleurAvatar ? Socle.couleurAvatar(i) : "var(--accent)";
@@ -452,6 +476,7 @@ function salon() {
     M.reglages = ns; M.statut = "playing"; M.majIndex();
     await M.ecrire("PATCH", "", { status: "playing", settings: ns, partie: null, donnees: null });
   }
+  let dernierInviter = 0;
   async function boucle() {
     while (gen === M.gen && M.lobby) {
       const d = await M.lireSalon();
@@ -477,6 +502,8 @@ function salon() {
           else if (libreVu) { sl.className = "joueur cache"; sl.innerHTML = ""; }
           else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur ? ["Prendre la place", prendrePlace] : null, nLibres); libreVu = true; }
         });
+        ctxSalon.joueurs = p; extra.forEach(e => { if (typeof e.maj === "function") { try { e.maj(ctxSalon); } catch (x) {} } });
+        if (Date.now() - dernierInviter > 10000) { dernierInviter = Date.now(); inviter.maj(new Set(pids)); }
         statut.textContent = `En attente des joueurs · ${n} sur ${MAX}` + (M.visible ? "" : "  ·  salon privé");
         noteInvite.classList.toggle("cache", M.estHote);
         if (M.estHote) { lancer.className = "btn grand btn-lancer " + (n < 2 ? "discret" : "lancer"); lancer.disabled = n < 2; lancer.textContent = n < 2 ? "En attente d'un 2e joueur…" : "Lancer la partie"; }
@@ -487,6 +514,92 @@ function salon() {
   }
   boucle();
 }
+/* ---- invitations : <jeu>/invitations/<cible>/<code> = { de, pseudo, t }, écrite par un joueur du salon pour un de ses amis (10 min) */
+const DELAI_INVITATION = 10 * 60000;
+M.lireInvitations = async function () {
+  const inv = await FB.get(J(`invitations/${FB.uid}`)) || {}, now = FB.maintenant() * 1000;
+  return Object.fromEntries(Object.entries(inv).filter(([, x]) => x && now - (x.t || 0) < DELAI_INVITATION));
+};
+M.inviter = async function (ami) {
+  const code = M.lobby; if (!code || M.spectateur || !ami) return false;
+  const ok = await FB.ok("PUT", J(`invitations/${ami}/${code}`), { de: FB.uid, pseudo: Socle.pseudo(), t: SV });
+  if (ok && multi().apresInvitation) { try { multi().apresInvitation(ami, code); } catch (e) {} }
+  return ok;
+};
+// le profil dit dans quel salon on est (les amis y voient « Dans un salon » et « Rejoindre »)
+M.signalerSalon = function () {
+  if (Socle.Compte && Socle.Compte.email() && FB.uid && FB.jetonId) FB.ok("PATCH", `profils/${FB.uid}`, Object.assign({ vu: SV }, Socle.Amis.champsJeu()));
+};
+function demanderMotDePasse() {
+  return new Promise(res => {
+    const ch = h("input.champ", { type: "password", style: { width: "400px", maxWidth: "80vw" } });
+    let fini = false;
+    const fin = v => { if (fini) return; fini = true; o.remove(); res(v); };
+    ch.addEventListener("keydown", e => e.key === "Enter" && fin(ch.value.trim()));
+    const o = superposition(h("div.col.fenetre-mdp", {}, h("div.titre", { style: { fontSize: "28px" } }, "Salon protégé"), h("div.t2", { style: { margin: "4px 0 14px" } }, "Entre le mot de passe donné par l'hôte."), ch,
+      h("div.ligne", { style: { justifyContent: "flex-end", gap: "10px", marginTop: "14px" } }, bouton("Annuler", () => fin(null), { variante: "discret", largeur: 120 }), bouton("Valider", () => fin(ch.value.trim()), { largeur: 140 }))), 440);
+    o.montrer(); ch.focus();
+  });
+}
+// rejoindre un salon par son code, sans le taper (invitation ou ami en salon) ; le mot de passe reste demandé.
+// invitation : partie en cours → spectateur directement (l'invitation le permet) ; sinon, comme un joueur qui tape le code
+M.entrerParCode = async function (code, invitation = false) {
+  if (!(await FB.jeton())) return informer(PAS_DE_RESEAU, "Pas de connexion");
+  await FB.synchro();
+  const idx = await FB.get(J(`index/${code}`));
+  if (!idx || FB.maintenant() * 1000 - (idx.maj || 0) > 30000) { if (invitation) FB.ok("DELETE", J(`invitations/${FB.uid}/${code}`)); return informer("Ce salon n'existe plus.", "Salon fermé"); }
+  if (idx.version !== version()) return informer(`Ce salon utilise une autre version du jeu (${idx.version || "?"}). Mets ${Socle.jeu.nom} à jour.`, "Autre version");
+  return avecPseudo(async () => {
+    if (M.lobby) await M.quitter();
+    let mdp = "";
+    for (;;) {
+      if (idx.prive) { mdp = await demanderMotDePasse(); if (mdp === null) return; }
+      const preuve = await preuveSalon(code, mdp);
+      const ok = invitation && idx.status === "playing" ? await entrerSpectateur(code, mdp, preuve, true) : await rejoindre(code, mdp, true);
+      if (ok) { if (invitation) FB.ok("DELETE", J(`invitations/${FB.uid}/${code}`)); return; }
+      if (!idx.prive) return informer("Impossible de rejoindre ce salon.", "Salon");
+      await informer("Mot de passe incorrect.", "Salon protégé");
+    }
+  });
+};
+// panneau « Inviter des amis » du salon (joueurs avec un compte) : les amis en ligne d'abord, « Inviter » écrit l'invitation
+function panneauInviter() {
+  const zone = h("div.salon-inviter.cache", { style: { marginTop: "16px" } }), liste = h("div.col", { style: { gap: "2px" } }), invites = new Set();
+  zone.append(h("div.caps.section", { style: { marginBottom: "6px" } }, "Inviter des amis"), liste);
+  async function maj(presents = new Set()) {
+    if (!Socle.Compte || !Socle.Compte.email() || M.spectateur || !M.lobby) { zone.classList.add("cache"); return; }
+    await Socle.Amis.charger();
+    const ids = Object.keys(Socle.Amis.liste).filter(u => !presents.has(u)).sort((a, b) => Number(Socle.Amis.statut(Socle.Amis.profils[b])[2]) - Number(Socle.Amis.statut(Socle.Amis.profils[a])[2]));
+    zone.classList.toggle("cache", !ids.length);
+    liste.replaceChildren(...ids.map((u, i) => {
+      const p = Socle.Amis.profils[u] || {}, [st, cls] = Socle.Amis.statut(p);
+      return h("div.ti-ami", {}, Socle.avatar(p.pseudo || "?", 30, i), h("div", { style: { minWidth: 0 } }, h("div.n", {}, cap(p.pseudo || "?")), h("div.st", {}, h("span.pt." + cls), st)),
+        h("div.act", {}, invites.has(u) ? h("span.t2", { style: { fontSize: "13px" } }, "Invité ✓") : bouton("Inviter", async () => { if (await M.inviter(u)) { invites.add(u); maj(presents); } }, { largeur: 92, hauteur: 34 })));
+    }));
+  }
+  return { zone, maj };
+}
+// options du panneau Amis fournies par le module (jeu.amis les remplace une à une) : salon de l'ami, invitations reçues
+const enLigne = p => FB.maintenant() * 1000 - ((p || {}).vu || 0) < 75000;
+const dansSalon = p => !!(p && p.jeu === Socle.jeu.id && p.salon && enLigne(p));
+function bandeauInvitation() {
+  const A = Socle.Amis; let b = document.querySelector(".bandeau-jeu");
+  const inv = Object.entries(A.invitations || {}).find(([c]) => !A.vues.has("i" + c) && c !== M.lobby);
+  if (!inv) { if (b) b.remove(); return false; }
+  const cle = "i" + inv[0]; if (b && b.dataset.cle === cle) return true; if (b) b.remove();
+  const nom = cap(inv[1].pseudo || "?");
+  b = h("div.bandeau-inv.bandeau-jeu", { "data-cle": cle }, Socle.avatar(nom, 34, 1), h("div.txt", {}, h("b", {}, nom), " t'invite dans son salon"),
+    bouton("Rejoindre", () => { A.vues.add(cle); b.remove(); M.entrerParCode(inv[0], true); }, { largeur: 110 }),
+    bouton("Ignorer", () => { A.vues.add(cle); b.remove(); delete A.invitations[inv[0]]; FB.ok("DELETE", J(`invitations/${FB.uid}/${inv[0]}`)); A.signaler(); }, { variante: "discret", largeur: 96 }));
+  document.body.append(b); return true;
+}
+M.optionsAmis = {
+  profil: () => ({ salon: M.lobby && !M.spectateur ? String(M.lobby) : "" }),
+  statut: p => dansSalon(p) ? [`Dans un salon · ${p.salon}`, "jeu", true] : null,
+  actions: (uid, p, ctx) => dansSalon(p) && p.salon !== M.lobby ? bouton("Rejoindre", () => { ctx.fermer(); M.entrerParCode(p.salon); }, { largeur: 100, hauteur: 34 }) : null,
+  notifications: () => Object.keys(Socle.Amis.invitations || {}).filter(c => c !== M.lobby).length,
+  bandeau: bandeauInvitation,
+};
 M.salon = salon; M.rejoindre = rejoindre; M.ecranCreer = creerSalon; M.ecranRejoindre = rejoindreSalon;
 })();
 if (typeof module !== "undefined") module.exports = Socle;
