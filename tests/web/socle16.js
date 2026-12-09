@@ -69,6 +69,10 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   const refus = await C.evaluate(async c => { Socle.Salons.spectateur = true; const r = await Socle.FB.req("PUT", `/demo/lobbies/${c}/partie/x`, 1); const r2 = await Socle.FB.req("PUT", `/demo/lobbies/${c}/donnees/zz`, 1); Socle.Salons.spectateur = false; return [r.ok, r2.ok]; }, code);
   assert.deepStrictEqual(refus, [false, false], "spectateur : écriture refusée sous partie et donnees");
 
+  // amis.nom(uid, profil) : élément après le nom d'un ami dans le panneau
+  await B.evaluate(() => { Socle.jeu.amis = { nom: (u, p) => Socle.dom.h("span.serie-test", {}, " 🔥 " + p.pseudo.length) }; Socle.panneauProfil("amis"); });
+  await attendre(B, () => document.querySelector(".ti-ami .serie-test"), "amis.nom : élément après le nom");
+  assert.ok((await B.evaluate(() => document.querySelector(".ti-ami .n").textContent)).includes("🔥 3"));
   // options d'apparence du jeu : lettres des pastilles de thème, aperçu propre, roue des Réglages masquée sans réglagesJeu
   const ap = await A.evaluate(() => { Socle.jeu.lettresTheme = ["R", "É", "M", "O", "Y"]; Socle.jeu.apercuTheme = () => { window.APERCU = 1; }; Socle.themes();
     const l = [...document.querySelector(".carte-theme .mt").children].map(e => e.textContent).join(""), a = window.APERCU; delete Socle.jeu.apercuTheme;
