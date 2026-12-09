@@ -96,3 +96,30 @@ test("liste publique : l'hôte la tient à jour ; entrée abandonnée reprise pa
   b.admin(["demo", "index", "1234", "maj"], t - 60000);
   assert.ok(ok(b, "A", "demo/index/1234", Object.assign({}, idx, { owner: "A" })), "abandonnée");
 });
+
+test("invitations : écrites par un joueur du salon pour un de ses amis, lues et effacées par l'ami", () => {
+  const b = neuve({ socle: { amis: { B: { H: true } } } });
+  ok(b, "H", "demo/lobbies/1234", salon()); ok(b, "A", "demo/lobbies/1234/players/A", { name: "A" });
+  const inv = (de) => ({ de, pseudo: "HOTE", t: SV });
+  assert.ok(ok(b, "H", "demo/invitations/B/1234", inv("H")), "ami, dans le salon");
+  assert.ok(!ok(b, "A", "demo/invitations/B/1234", inv("A")), "pas son ami");
+  assert.ok(!ok(b, "H", "demo/invitations/B/1234", inv("Z")), "de = un autre");
+  assert.ok(!ok(b, "Z", "demo/invitations/B/1234", inv("Z")), "pas dans le salon");
+  assert.ok(!ok(b, "H", "demo/invitations/B/9999", inv("H")), "salon inexistant");
+  assert.ok(!ok(b, "H", "demo/invitations/B/1234", { de: "H", pseudo: "HOTE" }), "t manquant");
+  assert.ok(!ok(b, "H", "demo/invitations/B/1234/autre", 1), "champ inconnu");
+  assert.ok(!b.peutLire("A", ["demo", "invitations", "B"]), "lecture : la cible seulement");
+  assert.ok(b.peutLire("B", ["demo", "invitations", "B"]));
+  assert.ok(ok(b, "B", "demo/invitations/B/1234", null), "la cible efface");
+  ok(b, "H", "demo/invitations/B/1234", inv("H"));
+  assert.ok(ok(b, "H", "demo/invitations/B/1234", null), "l'auteur efface");
+});
+
+test("spectateur : aucune écriture sous donnees ni partie", () => {
+  const fs = require("fs"), os = require("os"), f = path.join(os.tmpdir(), "p" + process.pid + ".json");
+  fs.writeFileSync(f, JSON.stringify({ coups: { "$n": { ".write": "auth != null && root.child('demo/lobbies/1234/players/' + auth.uid).exists()", ".validate": true } } }));
+  const b = creer({ regles: regles("demo", f), donnees: {} }); fs.unlinkSync(f);
+  ok(b, "H", "demo/lobbies/1234", salon()); ok(b, "S", "demo/lobbies/1234/spectateurs/S", { name: "S" });
+  assert.ok(!ok(b, "S", "demo/lobbies/1234/donnees/S", { x: 1 }));
+  assert.ok(!ok(b, "S", "demo/lobbies/1234/partie/coups/1", "S"));
+});

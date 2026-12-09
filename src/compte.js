@@ -108,6 +108,8 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
     async req(method, path, data) {
       if (!path || path.endsWith("/") || path.includes("//")) return { ok: false };
       if (method !== "GET" && path.startsWith("/") && !(Socle.jeu && path.startsWith(`/${Socle.jeu.id}/`))) return { ok: false };  // écriture : /socle et le dossier du jeu seulement
+      // un spectateur n'écrit rien dans la partie ni dans les données des joueurs (en plus des règles)
+      if (method !== "GET" && Socle.Salons && Socle.Salons.spectateur && /^\/[a-z0-9_]+\/lobbies\/[0-9]{4}\/(partie|donnees)(\/|$)/.test(path)) return { ok: false };
       try {
         const t = await this.jeton(); if (!t) return { ok: false };
         const avant = Date.now();
@@ -271,7 +273,7 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
   // ---- amis (code ami, demandes, présence), comme SMOUT
   const ecouteurs = new Set();
   const Amis = Socle.Amis = {
-    code: "", liste: {}, profils: {}, demandes: {}, vues: new Set(), minuteur: null, n: 0, uidCode: "", enCours: null,
+    code: "", liste: {}, profils: {}, demandes: {}, invitations: {}, vues: new Set(), minuteur: null, n: 0, uidCode: "", enCours: null,
     actif() { return !!Compte.email() && !!FB.uid; },
     surChangement(f) { ecouteurs.add(f); return () => ecouteurs.delete(f); },
     signaler() { for (const f of [...ecouteurs]) { try { f(); } catch (e) {} } },
@@ -284,9 +286,14 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       if (!this.enCours) this.enCours = this.assurer().finally(() => { this.enCours = null; });
       return this.enCours;
     },
+    // options du panneau Amis : celles du jeu (jeu.amis) par-dessus celles du module Salons (invitations, salon de l'ami) si le jeu a un multijoueur
+    options() {
+      const j = Socle.jeu || {};
+      return Object.assign({}, j.multi && Socle.Salons ? Socle.Salons.optionsAmis : {}, j.amis || {});
+    },
     // champs du jeu ajoutés au profil (jeu.amis.profil()) : seul « salon » (8 caractères au plus) est accepté par les règles
     champsJeu() {
-      const a = (Socle.jeu || {}).amis; let o = {};
+      const a = this.options(); let o = {};
       try { o = (a && a.profil && a.profil()) || {}; } catch (e) {}
       return typeof o.salon === "string" ? { salon: o.salon.slice(0, 8) } : {};
     },
@@ -349,20 +356,27 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       if (!Socle.enJeu) Compte.pousser();
       await this.relever(); this.ecouter();
     },
-    async relever() { this.demandes = await FB.get(`amis_demandes/${FB.uid}`) || {}; this.signaler(); },
-    async ecouter() {  // flux Firebase : une demande s'affiche aussitôt (le relevé toutes les 10 s reste en secours)
+    async relever() {
+      this.demandes = await FB.get(`amis_demandes/${FB.uid}`) || {};
+      if (Socle.Salons && Socle.jeu && Socle.jeu.multi) this.invitations = await Socle.Salons.lireInvitations();   // invitations à un salon (module Salons)
+      this.signaler();
+    },
+    async ecouter() {  // flux Firebase : une demande ou une invitation s'affiche aussitôt (le relevé toutes les 10 s reste en secours)
       if (this.flux && this.uidFlux === FB.uid) return;
       this.couper(); if (!window.EventSource || !Compte.email()) return;
       const t = await FB.jeton(); if (!t || this.flux) return;
       this.uidFlux = FB.uid;
-      const es = new EventSource(FB.url(`amis_demandes/${FB.uid}`, t));
+      const chemins = [`amis_demandes/${FB.uid}`]; if (Socle.jeu && Socle.jeu.multi) chemins.push(`/${Socle.jeu.id}/invitations/${FB.uid}`);
       const vite = () => { clearTimeout(this.attente); this.attente = setTimeout(() => this.relever(), 150); };
-      es.addEventListener("put", vite); es.addEventListener("patch", vite);
-      es.addEventListener("cancel", () => this.couper()); es.addEventListener("auth_revoked", () => this.couper());
-      es.onerror = () => this.couper();
-      this.flux = es;
+      this.flux = chemins.map(c => {
+        const es = new EventSource(FB.url(c, t));
+        es.addEventListener("put", vite); es.addEventListener("patch", vite);
+        es.addEventListener("cancel", () => this.couper()); es.addEventListener("auth_revoked", () => this.couper());
+        es.onerror = () => this.couper();
+        return es;
+      });
     },
-    couper() { if (this.flux) this.flux.close(); this.flux = null; },
+    couper() { for (const e of [].concat(this.flux || [])) e.close(); this.flux = null; },
     demarrer() { if (!this.minuteur) { this.minuteur = setInterval(() => this.tic(), 10000); this.tic(); } },
     async ajouter(codeBrut) {
       const code = String(codeBrut || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -398,7 +412,7 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       ids.forEach((u, i) => this.profils[u] = pr[i] || (v7[i] ? { pseudo: v7[i].pseudo, vu: v7[i].vu, jeu: "smout" } : {}));
     },
     statut(p) {  // [texte, classe de la pastille, en ligne ?] ; le jeu peut fournir le sien (jeu.amis.statut(profil)), avant le statut commun
-      const a = (Socle.jeu || {}).amis;
+      const a = this.options();
       if (a && a.statut) { try { const x = a.statut(p || {}); if (Array.isArray(x) && x.length) return x; } catch (e) {} }
       const age = FB.maintenant() * 1000 - ((p || {}).vu || 0);
       if (age < 75000) return [p.jeu && Socle.NOMS_JEUX[p.jeu] ? `Joue à ${Socle.NOMS_JEUX[p.jeu]}` : "En ligne", "on", true];
@@ -407,7 +421,7 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
     },
     nbNotifications() {  // demandes d'amis reçues + ce que le jeu ajoute (jeu.amis.notifications() : ex. invitations reçues)
       if (!this.actif()) return 0;
-      const a = (Socle.jeu || {}).amis; let n = 0;
+      const a = this.options(); let n = 0;
       if (a && a.notifications) { try { n = Number(a.notifications()) || 0; } catch (e) {} }
       return Object.keys(this.demandes).length + n;
     },

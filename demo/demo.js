@@ -36,6 +36,9 @@ Socle.demarrer({
       return e;
     },
     lancer: (v, joueurs) => ({ graine: 42, ordre: joueurs }),
+    salon: { actions: ctx => { const e = h("button.btn.action-demo", { type: "button", onclick: () => { window.DEMO_ACTIONS = (window.DEMO_ACTIONS || 0) + 1; } }, "Action du jeu"); e.maj = c => { e.dataset.joueurs = Object.keys(c.joueurs || {}).length; e.dataset.hote = c.estHote; }; return e; } },
+    reprise: () => ({ graine: 99 }),
+    apresInvitation: (ami, code) => { (window.DEMO_INVITES = window.DEMO_INVITES || []).push([ami, code]); },
     partie: partieDemo,
   },
 });
