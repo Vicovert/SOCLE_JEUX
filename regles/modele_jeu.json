@@ -78,6 +78,11 @@
           },
           "preuve": {
             ".validate": "newData.isString() && newData.val().length <= 64"
+          },
+          "theme": {
+            "$k": {
+              ".validate": "newData.isString() && newData.val().length <= 9"
+            }
           }
         }
       },

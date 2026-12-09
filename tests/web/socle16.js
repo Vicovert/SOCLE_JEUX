@@ -69,6 +69,9 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   const refus = await C.evaluate(async c => { Socle.Salons.spectateur = true; const r = await Socle.FB.req("PUT", `/demo/lobbies/${c}/partie/x`, 1); const r2 = await Socle.FB.req("PUT", `/demo/lobbies/${c}/donnees/zz`, 1); Socle.Salons.spectateur = false; return [r.ok, r2.ok]; }, code);
   assert.deepStrictEqual(refus, [false, false], "spectateur : écriture refusée sous partie et donnees");
 
+  // thème du joueur publié avec lui et dessiné autour de son nom dans le salon
+  d = await etat(); assert.ok(/^#[0-9a-f]{6}$/i.test(d.demo.lobbies[code].players[uidA].theme.c), "players/<uid>/theme/c publié");
+  await attendre(B, () => { const l = [...document.querySelectorAll(".joueur.plein")]; return l.length === 2 && l.every(e => /inset/.test(e.style.boxShadow)); }, "anneau de couleur autour des joueurs du salon");
   // amis.nom(uid, profil) : élément après le nom d'un ami dans le panneau
   await B.evaluate(() => { Socle.jeu.amis = { nom: (u, p) => Socle.dom.h("span.serie-test", {}, " 🔥 " + p.pseudo.length) }; Socle.panneauProfil("amis"); });
   await attendre(B, () => document.querySelector(".ti-ami .serie-test"), "amis.nom : élément après le nom");

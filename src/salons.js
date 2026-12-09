@@ -24,6 +24,9 @@ const FB = Socle.FB, SV = { ".sv": "timestamp" };
 const MAX = 8, DELAI_ABANDON_MS = 1800000, DELAI_REPRISE = 7200;
 const PAS_DE_RESEAU = "Connexion au serveur impossible. Vérifie ta connexion internet.";
 const J = p => `/${Socle.jeu.id}/${p}`;
+// couleur principale du thème du joueur, publiée avec lui (players/<uid>/theme/c) : anneau autour de son nom dans le salon (comme SMOUT)
+const themeJoueur = () => ({ c: Socle.P.accent });
+const couleurOk = c => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c);
 const cap = n => Socle.capitaliser(n);
 const multi = () => Socle.jeu.multi || {};
 const version = () => String(Socle.jeu.version);
@@ -73,7 +76,7 @@ const M = Socle.Salons = {
     // retiré du salon (longue mise en veille) : on s'y réinscrit tout seul
     if (Date.now() - this.dernierRetour > 3000) {
       this.dernierRetour = Date.now();
-      const moi = { name: Socle.pseudo(), score: this.score, last_seen: SV, arrivee: SV }, preuve = await preuveSalon(lobby, this.mdp);
+      const moi = { name: Socle.pseudo(), score: this.score, last_seen: SV, arrivee: SV, theme: themeJoueur() }, preuve = await preuveSalon(lobby, this.mdp);
       if (preuve) moi.preuve = preuve;
       if (await FB.ok("PUT", J(`lobbies/${lobby}/players/${FB.uid}`), moi)) {
         const d2 = await FB.get(J(`lobbies/${lobby}`));
@@ -210,7 +213,7 @@ async function avecPseudo(suite) {
   Socle.exigerPseudo(true, suite);
 }
 async function rejoindre(c, motDePasse, silencieux = false, score = null) {
-  const joueur = { name: Socle.pseudo(), score: score || 0, last_seen: SV, arrivee: SV }, preuve = await preuveSalon(c, motDePasse);
+  const joueur = { name: Socle.pseudo(), score: score || 0, last_seen: SV, arrivee: SV, theme: themeJoueur() }, preuve = await preuveSalon(c, motDePasse);
   if (preuve) joueur.preuve = preuve;
   if (score === null) M.repriseExtra = null;
   if (score === null) {  // pas pour « Reprendre » (on y a gardé sa place) : partie en cours → demande à l'hôte ; salon plein → spectateur
@@ -387,7 +390,7 @@ function creerSalon() {
       if (!(await FB.ok("DELETE", J(`lobbies/${code}`)))) continue;  // refusé si le salon existe et est actif
       const preuve = await preuveSalon(code, motDePasse);
       if (!(preuve ? await FB.ok("PUT", J(`secrets/${code}`), preuve) : await FB.ok("DELETE", J(`secrets/${code}`)))) continue;
-      const hote = { name: Socle.pseudo(), score: 0, last_seen: SV, arrivee: SV }; if (preuve) hote.preuve = preuve;
+      const hote = { name: Socle.pseudo(), score: 0, last_seen: SV, arrivee: SV, theme: themeJoueur() }; if (preuve) hote.preuve = preuve;
       if (await FB.ok("PUT", J(`lobbies/${code}`), { status: "waiting", maj: SV, settings: Object.assign({}, valeurs, { host_id: uid, visible: pub, version: version() }), players: { [uid]: hote } })) {
         Object.assign(M, { lobby: code, estHote: true, spectateur: false, score: 0, vuOk: Date.now(), nbJoueurs: 1, statut: "waiting", mdp: motDePasse, visible: pub, reprise: false }); M.signalerSalon();
         M.majIndex(); M.demarrerBattement(); salon(); return;
@@ -434,14 +437,15 @@ function salon() {
     h("div.ligne", { style: { marginTop: "20px", gap: "20px", alignItems: "flex-start", flexWrap: "wrap" } },
       h("div.panneau.salon-joueurs", { style: { width: "320px", maxWidth: "100%" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "4px" } }, "Joueurs"), slots, nbSpect),
       panneauPartie)));
-  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, libres) {
-    const cj = Socle.couleurAvatar ? Socle.couleurAvatar(i) : "var(--accent)";
-    slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", cj);
+  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, libres, couleur) {
+    const cj = nom && couleurOk(couleur) ? couleur : Socle.couleurAvatar ? Socle.couleurAvatar(i) : "var(--accent)";
+    const avatar = (n, t, k) => { const e = Socle.avatar(n, t, k); if (couleurOk(couleur)) { e.style.background = cj; e.style.color = Socle.couleurs.contraste(cj); } return e; };
+    slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", cj); slot.style.boxShadow = nom && couleurOk(couleur) ? `inset 0 0 0 2px ${cj}` : "";
     const lienAction = action ? h("button.lien.action-place", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px", marginLeft: "auto" }, onclick: action[1] }, action[0]) : null;
     if (!nom) { slot.className = "joueur libre"; slot.append(h("span.n", { style: { color: "var(--texte2)" } }, libres > 1 ? `+ ${libres} places libres` : "+ 1 place libre"), lienAction || ""); return; }
     const nomTxt = cap(nom) + (moi ? " (vous)" : "");
-    if (lienAction && !hote && !donner && !deco) { slot.append(Socle.avatar(nom, 36, i), h("span.n", {}, nomTxt), lienAction); return; }
-    slot.append(...[Socle.avatar(nom, 36, i), h("span.n", {}, nomTxt),
+    if (lienAction && !hote && !donner && !deco) { slot.append(avatar(nom, 36, i), h("span.n", {}, nomTxt), lienAction); return; }
+    slot.append(...[avatar(nom, 36, i), h("span.n", {}, nomTxt),
       donner ? h("button.lien.r.donner-hote", { style: { color: "var(--mal-t)", fontWeight: 600, fontSize: "14px" }, onclick: donner }, "Donner l'hôte") :
       deco ? h("span.r", { style: { color: "var(--danger)", fontWeight: 400 } }, "Déconnecté") :
       hote ? h("span.r.ligne.hote", { style: { color: "var(--mal-t)", gap: "6px" }, html: `${svg("couronne", 18)}Hôte` }) : null].filter(Boolean));
@@ -461,7 +465,7 @@ function salon() {
     if (!M.spectateur) return;
     const d = await FB.get(J(`lobbies/${M.lobby}`)) || {};
     if (d.status !== "waiting" || Object.keys(d.players || {}).length >= MAX) return informer("Plus de place libre pour le moment.", "Salon complet");
-    const preuve = await preuveSalon(M.lobby, M.mdp), j = { name: Socle.pseudo(), score: 0, last_seen: SV, arrivee: SV }; if (preuve) j.preuve = preuve;
+    const preuve = await preuveSalon(M.lobby, M.mdp), j = { name: Socle.pseudo(), score: 0, last_seen: SV, arrivee: SV, theme: themeJoueur() }; if (preuve) j.preuve = preuve;
     M.spectateur = false;
     if (!(await M.ecrire("PUT", `players/${FB.uid}`, j))) { M.spectateur = true; return informer("Impossible de prendre la place.", "Salon"); }
     await M.ecrire("DELETE", `spectateurs/${FB.uid}`); M.score = 0;
@@ -498,7 +502,7 @@ function salon() {
         slots.forEach((sl, i) => {
           const pid = pids[i];
           if (pid) dessinerJoueur(sl, i, p[pid].name, pid === hid, serveur > 0 && (serveur - (p[pid].last_seen || 0)) / 1000 > 12, pid === FB.uid,
-            M.estHote && pid !== FB.uid && pid !== hid ? () => donnerHote(pid, p[pid].name) : null, pid === FB.uid && !M.estHote ? ["Passer spectateur", passerSpectateur] : null);
+            M.estHote && pid !== FB.uid && pid !== hid ? () => donnerHote(pid, p[pid].name) : null, pid === FB.uid && !M.estHote ? ["Passer spectateur", passerSpectateur] : null, 0, (p[pid].theme || {}).c || (pid === FB.uid ? Socle.P.accent : null));
           else if (libreVu) { sl.className = "joueur cache"; sl.innerHTML = ""; }
           else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur ? ["Prendre la place", prendrePlace] : null, nLibres); libreVu = true; }
         });
