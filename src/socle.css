@@ -378,3 +378,4 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .puce-pseudo { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px 0 6px; border-radius: 21px; border: 0; background: var(--panneau); color: var(--texte); font-weight: 600; font-size: 15px; cursor: pointer; position: relative; }
 .puce-pseudo .avatar { font-size: 13px; }
 .puce-pseudo .crayon svg { stroke: var(--texte2); }
+@media (max-width: 600px) { .barre-haut { gap: 10px; } .barre-haut .droite { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }

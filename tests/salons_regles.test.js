@@ -123,3 +123,10 @@ test("spectateur : aucune écriture sous donnees ni partie", () => {
   assert.ok(!ok(b, "S", "demo/lobbies/1234/donnees/S", { x: 1 }));
   assert.ok(!ok(b, "S", "demo/lobbies/1234/partie/coups/1", "S"));
 });
+
+test("thème du joueur : une couleur (9 caractères au plus) sous players/<uid>/theme", () => {
+  const b = neuve(); ok(b, "H", "demo/lobbies/1234", salon());
+  assert.ok(ok(b, "H", "demo/lobbies/1234/players/H/theme/c", "#f6b93b"));
+  assert.ok(!ok(b, "H", "demo/lobbies/1234/players/H/theme/c", "#f6b93b0000"), "trop long");
+  assert.ok(!ok(b, "H", "demo/lobbies/1234/players/H/theme/c", 5), "pas une chaîne");
+});
