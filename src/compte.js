@@ -27,7 +27,36 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
   // ---- session commune aux jeux du socle
   const lireS = () => { try { const v = JSON.parse(localStorage.getItem("socle_session")); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } };
   const majS = v => { const c = Object.assign(lireS(), v); try { localStorage.setItem("socle_session", JSON.stringify(c)); } catch (e) {} return c; };
-  Socle.session = { lire: lireS, maj: majS };
+  // session d'un jeu qui avait la sienne (ex. connexion et pseudo dans smout_config) : lecture, comparaison, import unique.
+  // Jamais d'écrasement d'une session existante sans { ecraser: true } (le choix revient au joueur ou à Victor).
+  const CHAMPS_SESSION = ["auth_refresh", "compte_email", "pseudo", "pseudo_reserve"];
+  const vide = o => !o || (!o.auth_refresh && !o.compte_email);
+  const champsAutre = (cle, champs) => {   // champs : liste de noms identiques, ou { champDuSocle: champDeLAutre }
+    let src = {}; try { const v = JSON.parse(localStorage.getItem(cle)); if (v && typeof v === "object" && !Array.isArray(v)) src = v; } catch (e) {}
+    const corr = Array.isArray(champs) ? Object.fromEntries(champs.map(c => [c, c])) : (champs || Object.fromEntries(CHAMPS_SESSION.map(c => [c, c])));
+    const o = {};
+    for (const [mien, autre] of Object.entries(corr)) if (CHAMPS_SESSION.includes(mien) && typeof src[autre] === "string" && src[autre]) o[mien] = src[autre];
+    return o;
+  };
+  Socle.session = {
+    lire: lireS, maj: majS,
+    lireAutre: champsAutre,
+    // existe : une session (connexion) est déjà là ; anonyme : elle n'a pas d'e-mail (joueur sans compte) ; memeCompte : même connexion des deux côtés
+    comparer(autre) { const e = lireS(); return { existe: !vide(e), anonyme: !!e.auth_refresh && !e.compte_email, existante: { compte_email: e.compte_email || "", pseudo: e.pseudo || "" }, autre: { compte_email: autre.compte_email || "", pseudo: autre.pseudo || "" }, memeCompte: !!autre.auth_refresh && autre.auth_refresh === e.auth_refresh }; },
+    // "importe" | "existe" (session déjà là, rien n'est changé) | "vide" (rien à importer).
+    // ecraser : remplace aussi une session avec e-mail ; ecraserAnonyme : remplace seulement une session de joueur sans compte.
+    importer(autre, { ecraser = false, ecraserAnonyme = false } = {}) {
+      if (!autre || (vide(autre) && !autre.pseudo)) return "vide";
+      const e0 = lireS();
+      if (!vide(e0) && !ecraser && !(ecraserAnonyme && !e0.compte_email)) return "existe";
+      const maj = {}; for (const c of CHAMPS_SESSION) if (autre[c]) maj[c] = autre[c];
+      maj.compte_sync = {};   // autre joueur : la date de la dernière synchronisation de l'ancien ne vaut plus
+      majS(maj);
+      if (Socle.Amis) Socle.Amis.reinitialiser();
+      if (Socle.Compte) Socle.Compte.envoye = "";
+      return "importe";
+    },
+  };
 
   // pseudo : lettres (accents compris), chiffres, espaces ; majuscules ; 10 caractères au plus (comme SMOUT)
   const nettoyerPseudo = p => String(p || "").toUpperCase().normalize("NFC").replace(/[^\p{L}0-9 ]/gu, "").replace(/ {2,}/g, " ").replace(/^ +/, "").slice(0, 10);
@@ -103,7 +132,7 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
     TOO_MANY_ATTEMPTS_TRY_LATER: "Trop d'essais : réessaie dans quelques minutes.", OPERATION_NOT_ALLOWED: "Les comptes ne sont pas encore activés sur le serveur.",
     CREDENTIAL_TOO_OLD_LOGIN_AGAIN: "Reconnecte-toi puis réessaie." };
   const Compte = Socle.Compte = {
-    minuteur: null, bloque: false, envoye: "",
+    minuteur: null, bloque: false, envoye: "", incertain: false,
     email() { return lireS().compte_email || null; },
     async identite(op, corps) {
       if (horsLigne) return { ok: false, d: null };
@@ -143,15 +172,40 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       majS({ compte_email: null, compte_sync: {}, auth_refresh: null, pseudo: null, pseudo_reserve: null });
       FB.jetonId = null; FB.refresh = null; FB.uid = ""; FB.expire = 0; Amis.reinitialiser();
     },
-    // clés de stockage du jeu à synchroniser (ses réglages, dont son thème, et ce qu'il déclare dans Socle.demarrer({ synchro }))
+    // clés de stockage du jeu à synchroniser : <jeu>_config et ce qu'il déclare dans demarrer({ synchro: [...] }).
+    // Option synchroCles: [...] : seuls ces champs de <jeu>_config sont envoyés (sinon tout <jeu>_config, y compris ce qui est propre à l'appareil).
     cles() { const j = Socle.jeu; return j ? [j.id + "_config"].concat(j.synchro || []) : []; },
+    lireCle(k) { try { const v = localStorage.getItem(k); return v === null ? undefined : JSON.parse(v); } catch (e) { return undefined; } },
     donnees() {
-      const o = {};
-      for (const k of this.cles()) { try { const v = localStorage.getItem(k); if (v !== null) o[k] = JSON.parse(v); } catch (e) {} }
+      const o = {}, j = Socle.jeu || {};
+      for (const k of this.cles()) {
+        let v = this.lireCle(k); if (v === undefined) continue;
+        if (k === j.id + "_config" && Array.isArray(j.synchroCles) && v && typeof v === "object") v = Object.fromEntries(j.synchroCles.filter(c => c in v).map(c => [c, v[c]]));
+        o[k] = v;
+      }
       return JSON.stringify(o);
+    },
+    // état distant : { ok, d } ; absent sous /socle et reprise demandée par le jeu (demarrer({ reprise: { chemin: uid => "/smout/comptes/" + uid, convertir? } })) :
+    // l'ancien emplacement est lu (jamais modifié) et copié sous /socle/comptes/<uid>/<jeu> avec sa date d'origine. ok:false = lecture ratée (on n'écrit rien).
+    async distant() {
+      const j = Socle.jeu, r = await FB.req("GET", `comptes/${FB.uid}/${j.id}`);
+      if (!r.ok) return { ok: false };
+      if (r.data || !j.reprise || typeof j.reprise.chemin !== "function") return { ok: true, d: r.data };
+      const chemin = j.reprise.chemin(FB.uid);
+      if (typeof chemin !== "string" || !chemin.startsWith("/")) return { ok: true, d: null };
+      const a = await FB.req("GET", chemin);
+      if (!a.ok) return { ok: false };
+      if (!a.data || typeof a.data.maj !== "number") return { ok: true, d: null };
+      let brut; try { brut = JSON.parse(a.data.donnees || "{}"); } catch (e) { return { ok: true, d: null }; }
+      let conv; try { conv = j.reprise.convertir ? j.reprise.convertir(brut) : { [j.id + "_config"]: brut }; } catch (e) { return { ok: true, d: null }; }
+      const d = { maj: a.data.maj, donnees: JSON.stringify(conv) };
+      if (!(await FB.ok("PUT", `comptes/${FB.uid}/${j.id}`, d))) return { ok: false };
+      return { ok: true, d };
     },
     async pousser(force = false) {
       const j = Socle.jeu; if (!j || !this.email() || !(await FB.jeton())) return false;
+      // une lecture du compte a raté : on ne pousse rien (on écraserait peut-être un avancement qu'on n'a pas vu) avant de l'avoir relu
+      if (this.incertain && ((await this.tirer()) || this.incertain)) return false;
       const d = this.donnees(); if (!force && d === this.envoye) return true;
       if (!(await FB.ok("PUT", `comptes/${FB.uid}/${j.id}`, { maj: SV, donnees: d }))) return false;
       this.envoye = d;
@@ -159,19 +213,38 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       if (typeof m === "number") majS({ compte_sync: Object.assign({}, lireS().compte_sync, { [j.id]: m }) });
       return true;
     },
-    // relit l'avancement du jeu : s'il est plus récent que la dernière synchronisation, il remplace celui de l'appareil (true si appliqué)
+    // relit l'avancement du jeu : s'il est plus récent que la dernière synchronisation, il remplace celui de l'appareil (true si appliqué).
+    // Le jeu peut fournir fusionner(local, compte) → champs à écrire dans <jeu>_config (null = supprimer) : local et compte sont les
+    // objets <jeu>_config de l'appareil et du compte (le compte complet, y compris des champs hors synchroCles).
     async tirer() {
       const j = Socle.jeu; if (!j || !this.email() || !(await FB.jeton())) return false;
-      const d = await FB.get(`comptes/${FB.uid}/${j.id}`);
+      const { ok, d } = await this.distant();
+      this.incertain = !ok; if (!ok) return false;
       if (!d || typeof d.maj !== "number" || d.maj <= ((lireS().compte_sync || {})[j.id] || 0)) return false;
       let o = {}; try { o = JSON.parse(d.donnees || "{}"); } catch (e) {}
       this.bloque = true;
-      try { for (const k of this.cles()) { try { if (k in o) localStorage.setItem(k, JSON.stringify(o[k])); else localStorage.removeItem(k); } catch (e) {} } }
-      finally { this.bloque = false; }
+      try { this.appliquer(o); } finally { this.bloque = false; }
       this.envoye = this.donnees();
       majS({ compte_sync: Object.assign({}, lireS().compte_sync, { [j.id]: d.maj }) });
       if (j.apresSynchro) try { j.apresSynchro(); } catch (e) {}
+      if (j.fusionner || j.reprise) this.pousser(true);   // la fusion a pu changer l'appareil : le compte reçoit le résultat
       return true;
+    },
+    appliquer(o) {
+      const j = Socle.jeu, cfg = j.id + "_config";
+      for (const k of this.cles()) {
+        try {
+          if (k === cfg && (Array.isArray(j.synchroCles) || j.fusionner)) {
+            const local = this.lireCle(k) || {}, compte = o[k] && typeof o[k] === "object" ? o[k] : {};
+            let maj = null; if (j.fusionner) { try { maj = j.fusionner(local, compte); } catch (e) {} }
+            if (!maj || typeof maj !== "object") maj = Object.fromEntries((j.synchroCles || Object.keys(compte)).map(c => [c, c in compte ? compte[c] : null]));
+            const nouveau = Object.assign({}, local);
+            for (const [c, v] of Object.entries(maj)) { if (v === null || v === undefined) delete nouveau[c]; else nouveau[c] = v; }
+            localStorage.setItem(k, JSON.stringify(nouveau));
+          } else if (k in o) localStorage.setItem(k, JSON.stringify(o[k]));
+          else localStorage.removeItem(k);
+        } catch (e) {}
+      }
     },
     async demarrer() {
       this.envoye = this.donnees();
@@ -198,48 +271,73 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
   // ---- amis (code ami, demandes, présence), comme SMOUT
   const ecouteurs = new Set();
   const Amis = Socle.Amis = {
-    code: "", liste: {}, profils: {}, demandes: {}, vues: new Set(), minuteur: null, n: 0, uidCode: "",
+    code: "", liste: {}, profils: {}, demandes: {}, vues: new Set(), minuteur: null, n: 0, uidCode: "", enCours: null,
     actif() { return !!Compte.email() && !!FB.uid; },
     surChangement(f) { ecouteurs.add(f); return () => ecouteurs.delete(f); },
     signaler() { for (const f of [...ecouteurs]) { try { f(); } catch (e) {} } },
     reinitialiser() { this.code = ""; this.liste = {}; this.profils = {}; this.demandes = {}; this.uidCode = ""; this.couper(); this.signaler(); },
     relancer() { this.uidCode = ""; this.tic(); },
-    // profil du joueur ; à la première connexion d'un joueur de SMOUT : reprise de son pseudo, de son code, de ses amis et demandes
-    async assurerProfil() {
+    // profil du joueur ; à la première connexion d'un joueur de SMOUT : reprise de son pseudo, de son code, de ses amis et demandes.
+    // Une seule exécution à la fois (le tic et l'écran Amis l'appellent en même temps). Une lecture qui échoue (réseau, jeton pas
+    // prêt, appareil qui se réveille) n'est JAMAIS prise pour « pas de profil » : on n'écrit rien et on réessaie au tic suivant.
+    assurerProfil() {
+      if (!this.enCours) this.enCours = this.assurer().finally(() => { this.enCours = null; });
+      return this.enCours;
+    },
+    // champs du jeu ajoutés au profil (jeu.amis.profil()) : seul « salon » (8 caractères au plus) est accepté par les règles
+    champsJeu() {
+      const a = (Socle.jeu || {}).amis; let o = {};
+      try { o = (a && a.profil && a.profil()) || {}; } catch (e) {}
+      return typeof o.salon === "string" ? { salon: o.salon.slice(0, 8) } : {};
+    },
+    async assurer() {
       if (!Compte.email() || !(await FB.jeton())) return;
-      let pr = await FB.get(`profils/${FB.uid}`);
-      if (!pr) pr = await this.reprendreSmout();
+      const r = await FB.req("GET", `profils/${FB.uid}`);
+      if (!r.ok) return;
+      let pr = r.data;
+      if (!pr) { pr = await this.reprendreSmout(); if (pr === undefined) return; }
       pr = pr || {};
       if (pr.pseudo && pseudoAnonyme()) majS({ pseudo: pr.pseudo, pseudo_reserve: pr.pseudo });
       let code = pr.code || "";
-      if (!code || (await FB.get(`codes_amis/${code}`)) !== FB.uid) {
-        code = "";
+      if (code) {
+        const p = await FB.req("GET", `codes_amis/${code}`);
+        if (!p.ok) return;
+        if (p.data !== FB.uid) code = "";
+      }
+      if (!code) {
         for (let i = 0; i < 8 && !code; i++) {
           const c = Array.from({ length: 6 }, () => ALPHA_AMI[Math.floor(Math.random() * ALPHA_AMI.length)]).join("");
-          if (!(await FB.get(`/v7/codes_amis/${c}`)) && await FB.ok("PUT", `codes_amis/${c}`, FB.uid)) code = c;
+          const [l7, l] = await Promise.all([FB.req("GET", `/v7/codes_amis/${c}`), FB.req("GET", `codes_amis/${c}`)]);
+          if (!l7.ok || !l.ok) return;
+          if (!l7.data && !l.data && await FB.ok("PUT", `codes_amis/${c}`, FB.uid)) code = c;
         }
       }
       this.code = code; this.uidCode = FB.uid;
-      const maj = { pseudo: pseudo(), code, vu: SV, jeu: (Socle.jeu || {}).id || "", salon: "" };
+      const maj = Object.assign({ pseudo: pseudo(), code, vu: SV, jeu: (Socle.jeu || {}).id || "", salon: "" }, this.champsJeu());
       if (!pr.cree) maj.cree = SV;
       await FB.ok("PATCH", `profils/${FB.uid}`, maj);
       this.signaler();
     },
+    // renvoie le profil repris, null s'il n'y a rien à reprendre, undefined si une lecture a échoué (rien n'est alors écrit)
     async reprendreSmout() {
-      const p7 = await FB.get(`/v7/profils/${FB.uid}`);
+      const r7 = await FB.req("GET", `/v7/profils/${FB.uid}`);
+      if (!r7.ok) return undefined;
+      const p7 = r7.data;
       if (!p7) return null;
-      const pr = {};
       const ps = nettoyerPseudo(p7.pseudo || "").trim();
       // pseudo repris s'il est à lui dans SMOUT, ou réservé par personne (pseudos choisis avant que SMOUT ne les réserve)
-      const prop = ps && ps !== "ANONYME" ? await FB.get(`/v7/pseudos/${encodeURIComponent(ps)}`) : "?";
-      if ((!prop || prop === FB.uid) && await FB.ok("PUT", `pseudos/${encodeURIComponent(ps)}`, FB.uid)) {
+      const [rp, ra, rd] = await Promise.all([
+        ps && ps !== "ANONYME" ? FB.req("GET", `/v7/pseudos/${encodeURIComponent(ps)}`) : { ok: true, data: "?" },
+        FB.req("GET", `/v7/amis/${FB.uid}`), FB.req("GET", `/v7/amis_demandes/${FB.uid}`)]);
+      if (!rp.ok || !ra.ok || !rd.ok) return undefined;
+      const pr = {};
+      if ((!rp.data || rp.data === FB.uid) && await FB.ok("PUT", `pseudos/${encodeURIComponent(ps)}`, FB.uid)) {
         pr.pseudo = ps; majS({ pseudo: ps, pseudo_reserve: ps });
       }
       if (p7.code && await FB.ok("PUT", `codes_amis/${p7.code}`, FB.uid)) pr.code = p7.code;
       if (typeof p7.cree === "number") pr.cree = p7.cree;
-      const [amis, dem] = await Promise.all([FB.get(`/v7/amis/${FB.uid}`), FB.get(`/v7/amis_demandes/${FB.uid}`)]);
-      await Promise.all(Object.keys(amis || {}).map(u => FB.ok("PUT", `amis/${FB.uid}/${u}`, true)));
-      await Promise.all(Object.entries(dem || {}).filter(([, x]) => x && x.pseudo && typeof x.t === "number").map(([u, x]) => FB.ok("PUT", `amis_demandes/${FB.uid}/${u}`, { pseudo: String(x.pseudo).slice(0, 30), t: x.t })));
+      await Promise.all(Object.keys(ra.data || {}).map(u => FB.ok("PUT", `amis/${FB.uid}/${u}`, true)));
+      await Promise.all(Object.entries(rd.data || {}).filter(([, x]) => x && x.pseudo && typeof x.t === "number").map(([u, x]) => FB.ok("PUT", `amis_demandes/${FB.uid}/${u}`, { pseudo: String(x.pseudo).slice(0, 30), t: x.t })));
       await FB.ok("PATCH", `profils/${FB.uid}`, Object.assign({ pseudo: pr.pseudo || pseudo(), vu: SV }, pr.code ? { code: pr.code } : {}, pr.cree ? { cree: pr.cree } : { cree: SV }));
       return pr;
     },
@@ -247,7 +345,7 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       if (!Compte.email()) { if (this.code) this.reinitialiser(); return; }
       if (!FB.uid && !(await FB.jeton())) return;
       if (!this.code || this.uidCode !== FB.uid) await this.assurerProfil();
-      else if (this.n++ % 3 === 0) FB.ok("PATCH", `profils/${FB.uid}`, { pseudo: pseudo(), vu: SV, jeu: (Socle.jeu || {}).id || "" });
+      else if (this.n++ % 3 === 0) FB.ok("PATCH", `profils/${FB.uid}`, Object.assign({ pseudo: pseudo(), vu: SV, jeu: (Socle.jeu || {}).id || "" }, this.champsJeu()));
       if (!Socle.enJeu) Compte.pousser();
       await this.relever(); this.ecouter();
     },
@@ -299,13 +397,20 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
       const v7 = await Promise.all(ids.map((u, i) => pr[i] ? null : FB.get(`/v7/profils/${u}`)));
       ids.forEach((u, i) => this.profils[u] = pr[i] || (v7[i] ? { pseudo: v7[i].pseudo, vu: v7[i].vu, jeu: "smout" } : {}));
     },
-    statut(p) {  // [texte, classe de la pastille, en ligne ?]
+    statut(p) {  // [texte, classe de la pastille, en ligne ?] ; le jeu peut fournir le sien (jeu.amis.statut(profil)), avant le statut commun
+      const a = (Socle.jeu || {}).amis;
+      if (a && a.statut) { try { const x = a.statut(p || {}); if (Array.isArray(x) && x.length) return x; } catch (e) {} }
       const age = FB.maintenant() * 1000 - ((p || {}).vu || 0);
       if (age < 75000) return [p.jeu && Socle.NOMS_JEUX[p.jeu] ? `Joue à ${Socle.NOMS_JEUX[p.jeu]}` : "En ligne", "on", true];
       const j = Math.floor(age / 86400000), hh = Math.floor(age / 3600000), mn = Math.max(1, Math.floor(age / 60000));
       return [(p && p.vu) ? `Hors ligne · il y a ${j ? j + " j" : hh ? hh + " h" : mn + " min"}` : "Hors ligne", "off", false];
     },
-    nbNotifications() { return this.actif() ? Object.keys(this.demandes).length : 0; },
+    nbNotifications() {  // demandes d'amis reçues + ce que le jeu ajoute (jeu.amis.notifications() : ex. invitations reçues)
+      if (!this.actif()) return 0;
+      const a = (Socle.jeu || {}).amis; let n = 0;
+      if (a && a.notifications) { try { n = Number(a.notifications()) || 0; } catch (e) {} }
+      return Object.keys(this.demandes).length + n;
+    },
   };
 
   Socle.Compte.PAS_DE_RESEAU = PAS_DE_RESEAU;

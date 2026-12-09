@@ -14,6 +14,10 @@ Dépôt : Vicovert/SOCLE_JEUX. Les règles de travail détaillées sont celles d
   Données du jeu sous `/<jeu>/` (index, secrets, lobbies, demandes). Modèle de règles : `regles/modele_jeu.json`,
   bloc d'un jeu : `outils/regles_jeu.py <jeu> [--partie regles_partie.json]` (le jeu publie sa clé lui-même, en fusion).
   Données de la partie : `lobbies/<code>/partie` (règles du jeu) et `donnees/<uid>` (écrit par son joueur).
+- Options facultatives d'un jeu (socle 1.5, sans effet si absentes) : `Socle.brancher(jeu)` (thème, compte, amis, synchro, sans accueil ni
+  écouteur du retour) ; `demarrer({ retour: false })` ; `amis: { statut, actions, ouvrir, sections, notifications, bandeau, profil }`
+  (panneau Amis) ; `synchroCles`, `fusionner(local, compte)`, `reprise: { chemin, convertir? }` (avancement sous `/socle/comptes`) ;
+  `Socle.session.lireAutre/comparer/importer` (session d'un autre stockage, jamais écrasée sans choix). Test : `tests/web/socle15.js`.
 - Stockage local : `socle_config` (communs) et `<jeu>_config`. Jamais de clé `smout_*`.
 - Base Firebase partagée : le socle ne possède que `/socle` (ses règles) ; jamais `/lobbies`, `/v5`, `/v7`, `/smout`
   (SMOUT : ses données sont sous `/smout` depuis SMOUT 11.6, `/v7` est son archive en lecture seule, lue pour la reprise
