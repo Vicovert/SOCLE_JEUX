@@ -28,6 +28,13 @@ Socle.boutonProfil = () => {
   b.firstChild.setAttribute("role", "button"); b.firstChild.setAttribute("aria-label", "Profil et amis");
   setTimeout(majPastille, 0); return b;
 };
+// puce « pseudo + crayon » (écran Multijoueur, comme SMOUT) : ouvre le panneau profil + amis, puis revient à l'écran `retour`
+Socle.pucePseudo = retour => {
+  const nom = Socle.pseudo();
+  const b = h("button.puce-pseudo.bouton-amis", { type: "button", title: "Profil et amis", onclick: () => panneauProfil("amis", retour) },
+    nom ? avatar(nom, 30, 0) : null, h("span", {}, nom ? capitaliser(nom) : "Choisir un pseudo"), h("span.crayon", { html: svg("crayon", 16) }), h("span.badge.cache"));
+  setTimeout(majPastille, 0); return b;
+};
 function majPastille() {
   const n = Amis.nbNotifications();
   document.querySelectorAll(".bouton-amis .badge").forEach(b => { b.textContent = String(n); b.classList.toggle("cache", !n); });
@@ -135,7 +142,8 @@ function panneauProfil(onglet = "amis", apres = null) {
         const act = h("button.lien.retirer-ami", { style: { color: "var(--texte2)", fontSize: "13px" }, onclick: async () => { if (await confirmer("Retirer cet ami ?", `${capitaliser(p.pseudo || "?")} ne sera plus dans ta liste (et toi plus dans la sienne).`, "Retirer")) { await Amis.retirer(u); dessiner(); } } }, "Retirer");
         let plus = []; if (ja().actions) { try { plus = [].concat(ja().actions(u, p, ctx()) || []).filter(Boolean); } catch (e) {} }
         const ouvrir = ja().ouvrir ? () => { try { ja().ouvrir(u, p, ctx()); } catch (e) {} } : null;
-        return ligne(p.pseudo || "?", i, st, cls, [...plus, act], ouvrir); }) : [h("div.t2", { style: { fontSize: "13px" } }, "Pas encore d'amis : donne ton code ami ou entre celui d'un ami.")]));
+        const remplace = plus.some(e => e.classList && e.classList.contains("remplace-retirer"));  // « Rejoindre » / « Inviter » du jeu à la place de « Retirer »
+        return ligne(p.pseudo || "?", i, st, cls, remplace ? plus : [...plus, act], ouvrir); }) : [h("div.t2", { style: { fontSize: "13px" } }, "Pas encore d'amis : donne ton code ami ou entre celui d'un ami.")]));
     }
     dessinerAmis = dessiner; dessiner();
     return [h("div.ti-code.code-ami", {}, h("div", { style: { flex: 1 } }, h("div.ti-sect", { style: { margin: 0 } }, "Mon code ami"), lblCode),

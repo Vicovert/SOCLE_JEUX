@@ -23,6 +23,7 @@ Socle.enAccueil = false; Socle.enJeu = false; Socle.quitterJeu = null;  // quitt
 function ecran(...enfants) {
   Socle.enAccueil = false; Socle.enJeu = false; Socle.quitterJeu = null;
   nettoyageEcran.forEach(f => { try { f(); } catch (e) {} }); nettoyageEcran = [];
+  document.querySelectorAll(".tiroir-inviter").forEach(e => e.remove());
   document.onkeydown = null;
   const a = APP(); a.innerHTML = ""; const p = h("div.page", {}, ...enfants); a.append(p); window.scrollTo(0, 0); return p;
 }

@@ -38,21 +38,25 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   const code = await A.evaluate(() => Socle.Salons.lobby);
   assert.ok(await A.$(".actions-salon .action-demo"), "multi.salon.actions : élément du jeu dans le salon");
   await attendre(A, () => document.querySelector(".action-demo").dataset.hote === "true", "maj(ctx) de l'action");
-  await attendre(A, () => document.querySelector(".salon-inviter") && !document.querySelector(".salon-inviter").classList.contains("cache"), "panneau Inviter des amis");
-  assert.ok((await A.evaluate(() => document.querySelector(".salon-inviter").innerText)).includes("Bob"), "l'ami est proposé");
+  await attendre(A, () => document.querySelector(".btn-inviter-amis"), "bouton Inviter des amis");
+  await A.click(".btn-inviter-amis"); await attendre(A, () => document.querySelector(".tiroir-inviter .ami"), "tiroir : ligne d'ami");
+  assert.ok((await A.evaluate(() => document.querySelector(".tiroir-inviter").innerText)).includes("Bob"), "l'ami est proposé dans le tiroir");
   let d = await etat(); assert.strictEqual(d.socle.profils[uidA].salon, code, "le profil dit dans quel salon on est");
 
   // « Reprendre » mémorise les données du jeu (multi.reprise)
   assert.deepStrictEqual(await A.evaluate(() => { Socle.Salons.memoriser(); return Socle.config.lire().partie_en_cours.extra; }), { graine: 99 }, "reprise() mémorisée");
 
   // « Inviter » : invitation écrite au bon format, apresInvitation appelée
-  await cliquerTexte(A, ".salon-inviter .btn", "Inviter");
+  await A.click(".tiroir-inviter .btn-inviter"); await attendre(A, () => document.querySelector(".invite-ok"), "Invité ✓");
   await attendre(A, () => (window.DEMO_INVITES || []).length === 1, "apresInvitation");
   d = await etat(); const inv = d.demo.invitations[uidB][code];
   assert.strictEqual(inv.de, uidA); assert.strictEqual(inv.pseudo, "LEA"); assert.ok(typeof inv.t === "number", "format { de, pseudo, t }");
-  // B voit le bandeau, « Rejoindre » le fait entrer dans le salon
+  await A.evaluate(() => Socle.dom.ecran()); assert.ok(!(await A.$(".tiroir-inviter")), "le tiroir se ferme avec l'écran");
+  // B voit l'invitation dans son panneau Amis (section Invitations) et le bandeau, « Rejoindre » le fait entrer dans le salon
   await attendre(B, () => document.querySelector(".bandeau-inv"), "bandeau d'invitation chez B");
   assert.ok((await B.evaluate(() => document.querySelector(".bandeau-inv").innerText)).includes("t'invite"));
+  await B.evaluate(() => Socle.panneauProfil("amis")); await attendre(B, () => /invitations \(1\)[\s\S]*t'invite · salon/i.test(document.body.innerText), "section Invitations du panneau Amis");
+  await B.evaluate(() => document.querySelector(".tiroir-profil .ti-x button, .tiroir-profil [aria-label='Fermer']")?.click()); await sleep(300); await B.evaluate(() => Socle.Amis.signaler()); await attendre(B, () => document.querySelector(".bandeau-inv"), "bandeau de retour");
   await B.evaluate(() => [...document.querySelectorAll(".bandeau-inv .btn")].find(x => x.textContent.trim() === "Rejoindre").click());
   await attendre(B, c => Socle.Salons.lobby === c, "B dans le salon", 10000, code).catch(async () => { await attendre(B, () => !!Socle.Salons.lobby, "B dans le salon"); });
   assert.strictEqual(await B.evaluate(() => Socle.Salons.lobby), code);
@@ -65,8 +69,13 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   const refus = await C.evaluate(async c => { Socle.Salons.spectateur = true; const r = await Socle.FB.req("PUT", `/demo/lobbies/${c}/partie/x`, 1); const r2 = await Socle.FB.req("PUT", `/demo/lobbies/${c}/donnees/zz`, 1); Socle.Salons.spectateur = false; return [r.ok, r2.ok]; }, code);
   assert.deepStrictEqual(refus, [false, false], "spectateur : écriture refusée sous partie et donnees");
 
+  // options d'apparence du jeu : lettres des pastilles de thème, aperçu propre, roue des Réglages masquée sans réglagesJeu
+  const ap = await A.evaluate(() => { Socle.jeu.lettresTheme = ["R", "É", "M", "O", "Y"]; Socle.jeu.apercuTheme = () => { window.APERCU = 1; }; Socle.themes();
+    const l = [...document.querySelector(".carte-theme .mt").children].map(e => e.textContent).join(""), a = window.APERCU; delete Socle.jeu.apercuTheme;
+    const rg = Socle.jeu.reglagesJeu; Socle.jeu.reglagesJeu = null; Socle.accueil(); const sans = !!document.querySelector('[aria-label="Réglages"]'); Socle.jeu.reglagesJeu = rg; Socle.accueil(); return [l, a, sans, !!document.querySelector('[aria-label="Réglages"]')]; });
+  assert.deepStrictEqual(ap, ["RÉMOY", 1, false, true], "lettresTheme, apercuTheme, roue des réglages seulement avec reglagesJeu");
   // ligne d'ami dans un salon : « Dans un salon » + Rejoindre
   await ecrire(`socle/amis/${uidA}/${await C.evaluate(() => Socle.FB.uid)}`, true);
   assert.deepStrictEqual(erreurs, [], "aucune erreur de page : " + erreurs.join(" | "));
-  await b.close(); fb.arreter && fb.arreter(); console.log("socle 1.6 : OK"); process.exit(0);
+  await b.close(); fb.arreter && fb.arreter(); console.log("socle 1.6-1.7 : OK"); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

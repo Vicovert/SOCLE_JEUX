@@ -368,3 +368,13 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .demandes-salon { position: fixed; right: 16px; bottom: 16px; z-index: 40; width: min(340px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; }
 .demandes-salon .demande { background: var(--panneau); box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 0 0 1.5px var(--mal); }
 .liste-salons, .page-multi, .joueur, .carte-salon { user-select: none; -webkit-user-select: none; }
+
+/* ligne d'ami et tiroir « Inviter des amis » du salon (comme SMOUT) */
+.ami { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 12px; background: var(--tuile); margin: 6px 0; }
+.ami .n { font-weight: 600; font-size: 16px; } .ami .st { font-size: 13px; color: var(--texte2); display: flex; align-items: center; gap: 6px; }
+.ami .act { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
+.ami .btn { height: 36px; font-size: 14px; }
+.tiroir-inviter { gap: 6px; }
+.puce-pseudo { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px 0 6px; border-radius: 21px; border: 0; background: var(--panneau); color: var(--texte); font-weight: 600; font-size: 15px; cursor: pointer; position: relative; }
+.puce-pseudo .avatar { font-size: 13px; }
+.puce-pseudo .crayon svg { stroke: var(--texte2); }

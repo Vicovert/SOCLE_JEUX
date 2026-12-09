@@ -29,7 +29,7 @@ Socle.accueil = function accueil() {
       h("div.t2.version", { style: { marginRight: "auto", fontSize: "14px" } }, `v${j.version}`),
       icone("palette", () => Socle.themes(), true, "Thèmes"),
       j.statistiques ? icone("stats", () => j.statistiques(), true, "Statistiques") : null,
-      icone("engrenage", () => Socle.reglages(), true, "Réglages"), Socle.boutonProfil ? Socle.boutonProfil() : null),
+      j.reglagesJeu ? icone("engrenage", () => Socle.reglages(), true, "Réglages") : null, Socle.boutonProfil ? Socle.boutonProfil() : null),
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "16px 0 28px" } },
       j.logo(), ...(j.slogan ? [h("div.t2", { style: { fontSize: "19px", margin: "0 0 22px" } }, j.slogan)] : []), ...lignes));
   Socle.enAccueil = true;
@@ -60,6 +60,8 @@ function dessinerApercu(cv, p, x0, y0, taille, ecart) {
 }
 function apercuTheme(cv, p) {
   const ctx = cv.getContext("2d"), f = getComputedStyle(document.body);
+  // aperçu propre au jeu (jeu.apercuTheme(ctx, palette, largeur, hauteur) dessine tout, fond compris) ; sinon l'aperçu commun
+  if (Socle.jeu && Socle.jeu.apercuTheme) { try { ctx.fillStyle = p.fond; roundRect(ctx, 0, 0, 294, 330, 14); ctx.fill(); Socle.jeu.apercuTheme(ctx, p, 294, 330); return; } catch (e) {} }
   ctx.fillStyle = p.fond; roundRect(ctx, 0, 0, 294, 330, 14); ctx.fill();
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = p.texte2; ctx.font = `600 11px ${f.getPropertyValue("--f-texte")}`; ctx.fillText("TITRE", 147, 32);
   ctx.font = `700 28px ${f.getPropertyValue("--f-chiffres")}`; ctx.fillStyle = p.texte; ctx.fillText("01:42", 147, 66);
@@ -71,7 +73,8 @@ function apercuTheme(cv, p) {
 /* ---- thèmes */
 function miniTheme(nom, t, choisi, actuel, onclick, onSuppr) {
   const p = Socle.couleurs.calculerPalette(t);
-  const etats = [["", "bien"], ["", "tuile"], ["", "mal"], ["", "vide"], ["", "accent"]];
+  const L = (Socle.jeu && Socle.jeu.lettresTheme) || [];  // jeu.lettresTheme : 5 lettres sur les pastilles (ex. celles du titre du jeu)
+  const etats = [[L[0] || "", "bien"], [L[1] || "", "tuile"], [L[2] || "", "mal"], [L[3] || "", "vide"], [L[4] || "", "accent"]];
   const fg = e => e === "bien" ? p.sur_bien : e === "mal" ? p.sur_mal : e === "accent" ? p.sur_accent : p.texte;
   const c = h("div.carte-theme" + (choisi ? ".choisi" : ""), { onclick, style: { background: p.fond, boxShadow: p.fond === Socle.P.fond ? `inset 0 0 0 1px ${p.bordure}` : null } },
     h("div.mt", {}, etats.map(([ch, e]) => h("span", { style: { background: p[e], color: fg(e) } }, ch))),
