@@ -289,7 +289,7 @@ function surveillerDemandes() {
     boite.classList.toggle("cache", !recentes.length);
   }, 2000);
 }
-function ouvrirPartie() { surveillerDemandes(); (multi().partie || (() => {}))(); }
+function ouvrirPartie() { if (multi().demandes !== false) surveillerDemandes(); (multi().partie || (() => {}))(); }
 
 /* ---- écran Multijoueur : créer ou rejoindre, reprendre une partie interrompue */
 M.accueil = function multiAccueil() {
@@ -423,6 +423,7 @@ function salon() {
   };
   const panneauJeu = multi().panneau ? multi().panneau({ valeurs: Object.assign({}, valeurs), changer }) : h("div");
   const lancer = bouton("Lancer la partie", lancerPartie, { grand: true, largeur: 9999 }); lancer.style.width = "100%"; lancer.disabled = true; lancer.classList.add("btn-lancer");
+  const texteLancer = () => { try { return (multi().texteLancer && multi().texteLancer(Object.assign({}, valeurs))) || "Lancer la partie"; } catch (e) { return "Lancer la partie"; } };
   const noteInvite = h("div.t2.note-invite", { style: { fontSize: "14px", marginTop: "14px" } }, "L'hôte choisit les réglages.");
   // éléments du jeu au-dessus de « Lancer » (multi.salon.actions) ; panneau « Inviter des amis » (comptes seulement)
   const ctxSalon = { get code() { return M.lobby; }, get estHote() { return M.estHote; }, get spectateur() { return M.spectateur; }, joueurs: {} };
@@ -431,7 +432,7 @@ function salon() {
   let tiroirInviter = null; const btnInviter = bouton("Inviter des amis", () => (tiroirInviter = tiroirInviter || panneauInviter()).ouvrir(), { variante: "secondaire", largeur: 190, hauteur: 44 });
   btnInviter.classList.add("btn-inviter-amis");
   const panneauPartie = h("div.panneau.salon-partie", { style: { flex: 1, minWidth: "min(300px, 100%)", padding: "22px" } },
-    h("div.caps.section", { style: { marginBottom: "10px" } }, "Réglages de la partie"), panneauJeu, noteInvite, zoneActions, h("div.barre-lancer", { style: { marginTop: "18px" } }, lancer));
+    ...(multi().titreReglages === false ? [] : [h("div.caps.section", { style: { marginBottom: "10px" } }, multi().titreReglages || "Réglages de la partie")]), panneauJeu, noteInvite, zoneActions, h("div.barre-lancer", { style: { marginTop: "18px" } }, lancer));
   ecran(barre, h("div", { style: { padding: "18px 4vw 30px" } },
     h("div.ligne.salon-tete", {}, h("div", { style: { minWidth: "0" } }, titre, statut), h("div.ligne", { style: { marginLeft: "auto", gap: "12px", flexWrap: "wrap", justifyContent: "flex-end" } }, btnInviter, boite)),
     h("div.ligne", { style: { marginTop: "20px", gap: "20px", alignItems: "flex-start", flexWrap: "wrap" } },
@@ -492,7 +493,7 @@ function salon() {
         const hn = (p[hid] || {}).name;
         titre.textContent = hn ? salonDe(cap(hn)) : "Salon";
         droite.textContent = M.spectateur ? "Tu es spectateur" : M.estHote ? "Vous êtes l'hôte" : "L'hôte règle la partie";
-        if (!M.estHote || !adopte) { valeurs = Object.assign(defauts(), s); ["host_id", "version", "visible", "debut"].forEach(k => delete valeurs[k]); adopte = M.estHote; }
+        if (!M.estHote || !adopte) { valeurs = defauts(); Object.keys(valeurs).forEach(k => { if (k in s) valeurs[k] = s[k]; }); adopte = M.estHote; }
         if (panneauJeu.maj) panneauJeu.maj(Object.assign({}, valeurs), M.estHote);
         if (d.status === "playing") { M.reglages = s; ouvrirPartie(); return; }
         const pids = Object.keys(p).sort((a, b) => ((p[a].arrivee || 9e15) - (p[b].arrivee || 9e15)) || (a < b ? -1 : 1)), n = pids.length;
@@ -510,7 +511,7 @@ function salon() {
         btnInviter.classList.toggle("cache", !!M.spectateur);
         statut.textContent = `En attente des joueurs · ${n} sur ${MAX}` + (M.visible ? "" : "  ·  salon privé");
         noteInvite.classList.toggle("cache", M.estHote);
-        if (M.estHote) { lancer.className = "btn grand btn-lancer " + (n < 2 ? "discret" : "lancer"); lancer.disabled = n < 2; lancer.textContent = n < 2 ? "En attente d'un 2e joueur…" : "Lancer la partie"; }
+        if (M.estHote) { lancer.className = "btn grand btn-lancer " + (n < 2 ? "discret" : "lancer"); lancer.disabled = n < 2; lancer.textContent = n < 2 ? "En attente d'un 2e joueur…" : texteLancer(); }
         else { lancer.className = "btn grand discret btn-lancer"; lancer.textContent = M.spectateur ? "Tu regarderas la partie en spectateur" : "En attente du lancement par l'hôte…"; lancer.disabled = true; }
       }
       await M.attendre(800);

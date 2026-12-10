@@ -36,6 +36,8 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   await cliquerTexte(A, ".action .t", "Créer un salon"); await attendre(A, () => document.body.innerText.includes("Visibilité"), "réglages du salon");
   await cliquerTexte(A, ".btn", "Créer le salon"); await attendre(A, () => document.body.innerText.includes("Vous êtes l'hôte"), "salon créé");
   const code = await A.evaluate(() => Socle.Salons.lobby);
+  assert.ok((await A.evaluate(() => document.body.innerText)).toLowerCase().includes("réglages du démo"), "multi.titreReglages");
+  assert.ok(!(await A.evaluate(() => document.body.innerText)).toLowerCase().includes("réglages de la partie"), "titre par défaut remplacé");
   assert.ok(await A.$(".actions-salon .action-demo"), "multi.salon.actions : élément du jeu dans le salon");
   await attendre(A, () => document.querySelector(".action-demo").dataset.hote === "true", "maj(ctx) de l'action");
   await attendre(A, () => document.querySelector(".btn-inviter-amis"), "bouton Inviter des amis");
