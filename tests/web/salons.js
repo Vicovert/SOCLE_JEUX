@@ -58,7 +58,7 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   assert.ok(await B.$eval(".reglage-manches .icone", e => e.disabled), "B ne change pas les réglages");
 
   // 3. lancement : les deux passent à la partie ; C demande à regarder, l'hôte accepte
-  await cliquerTexte(A, ".btn", "Lancer la partie");
+  await cliquerTexte(A, ".btn", "Lancer · 4 manches");
   await attendreTexte(A, "Partie en cours"); await attendreTexte(B, "Partie en cours");
   d = await etat(); assert.strictEqual(d.demo.lobbies[code].status, "playing"); assert.strictEqual(d.demo.lobbies[code].settings.graine, 42); assert.strictEqual(d.demo.lobbies[code].settings.manches, 4);
   assert.deepStrictEqual(d.demo.lobbies[code].settings.ordre, [d.socle.pseudos.LEA, d.socle.pseudos.BOB], "joueurs par ordre d'arrivée");

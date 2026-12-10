@@ -130,3 +130,21 @@ test("thème du joueur : une couleur (9 caractères au plus) sous players/<uid>/
   assert.ok(!ok(b, "H", "demo/lobbies/1234/players/H/theme/c", "#f6b93b0000"), "trop long");
   assert.ok(!ok(b, "H", "demo/lobbies/1234/players/H/theme/c", 5), "pas une chaîne");
 });
+
+test("règles du jeu sous players/<uid> et settings (--joueur, --reglages) ; conflit avec le modèle refusé", () => {
+  const fs = require("fs"), os = require("os");
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "rj-"));
+  const jo = path.join(d, "j.json"), re = path.join(d, "r.json"), mauvais = path.join(d, "m.json");
+  fs.writeFileSync(jo, JSON.stringify({ frappe: { ".validate": "newData.isString() && newData.val().length <= 12" } }));
+  fs.writeFileSync(re, JSON.stringify({ mode: { ".validate": "newData.isString() && newData.val().length <= 8" } }));
+  fs.writeFileSync(mauvais, JSON.stringify({ name: { ".validate": "true" } }));
+  const R = JSON.parse(execFileSync("python3", [path.join(RACINE, "outils/regles_jeu.py"), "demo", "--joueur", jo, "--reglages", re], { encoding: "utf8" })).rules;
+  const b = creer({ regles: R, donnees: {} });
+  ok(b, "H", "demo/lobbies/1234", salon());
+  assert.ok(ok(b, "H", "demo/lobbies/1234/players/H/frappe", "abc"));
+  assert.ok(!ok(b, "H", "demo/lobbies/1234/players/H/frappe", "x".repeat(13)), "frappe trop longue");
+  assert.ok(ok(b, "H", "demo/lobbies/1234/settings/mode", "classique"[0] + "ab"));
+  assert.ok(!ok(b, "H", "demo/lobbies/1234/settings/mode", "x".repeat(9)), "réglage trop long");
+  assert.ok(ok(b, "H", "demo/lobbies/1234/players/H/name", "NOM"), "règles du modèle gardées");
+  assert.throws(() => execFileSync("python3", [path.join(RACINE, "outils/regles_jeu.py"), "demo", "--joueur", mauvais], { stdio: "pipe" }));
+});

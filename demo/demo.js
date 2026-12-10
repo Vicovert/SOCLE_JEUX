@@ -29,6 +29,8 @@ Socle.demarrer({
   statistiques: () => {},
   multi: {
     reglages: { manches: 3 },
+    titreReglages: "Réglages du démo",
+    texteLancer: v => `Lancer · ${v.manches} manches`,
     panneau: ({ valeurs, changer }) => {
       const st = stepper(1, 5, valeurs.manches, 1, v => changer({ manches: v }));
       const e = h("div.reglage-manches", {}, ligneReglage("reglages", "Manches", st));
