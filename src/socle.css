@@ -379,3 +379,14 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .puce-pseudo .avatar { font-size: 13px; }
 .puce-pseudo .crayon svg { stroke: var(--texte2); }
 @media (max-width: 600px) { .barre-haut { gap: 10px; } .barre-haut .droite { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }
+
+/* bouton « Lobby » de l'hôte (ramène tout le monde au salon) */
+.btn-salon { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border-radius: 18px; border: 1.5px solid var(--mal); background: transparent; color: var(--mal-t); font-family: var(--f-texte); font-weight: 700; font-size: 14px; cursor: pointer; white-space: nowrap; flex: none; }
+.btn-salon:hover { background: var(--mal); color: var(--sur-mal); }
+.btn-salon .ico { display: inline-flex; }
+.btn-salon svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* bouton « Quitter » (partie, salon, résultats) : en rouge */
+.icone.retour-pill.quitter { box-shadow: inset 0 0 0 1.5px var(--danger); color: var(--danger); }
+.entete .btn-salon { margin-left: 12px; }
+.barre-haut .btn-salon { margin-left: 4px; }

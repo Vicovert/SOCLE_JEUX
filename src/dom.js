@@ -112,7 +112,7 @@ const confirmer = (titre, texte, oui = "Confirmer", non = "Annuler") => dialogue
 const informer = (texte, titre = "Information") => dialogue(titre, texte, [["OK", true]]);
 // 10.0 : bouton retour avec le nom de la page où l'on revient (« ‹ Accueil »), comme BoutonRetour du PC
 function boutonRetour(onRetour, nom, aria = "Retour") {
-  return h("button.icone.retour-pill", { type: "button", "aria-label": aria, onclick: () => onRetour(), html: `${svg("retour")}<span>${nom}</span>` });
+  return h("button.icone.retour-pill" + (nom === "Quitter" ? ".quitter" : ""), { type: "button", "aria-label": aria, onclick: () => onRetour(), html: `${svg("retour")}<span>${nom}</span>` });
 }
 const nomsEcrans = new Map();  // nom du bouton retour d'un écran : Socle.nommerEcran(fonction, "Accueil")
 Socle.nommerEcran = (f, nom) => nomsEcrans.set(f, nom);

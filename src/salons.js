@@ -403,6 +403,63 @@ function creerSalon() {
     h("div", { style: { height: "22px" } }), (b => { b.style.width = "100%"; return b; })(bouton("Créer le salon", valider, { grand: true, largeur: 9999 }))));
 }
 
+/* ---- bouton « Lobby » de l'hôte (en pleine partie ou sur l'écran de fin) : ramène tout le monde au salon, après confirmation.
+   Visible pour l'hôte seulement ; l'appelant le place dans sa barre du haut et appelle .maj() quand l'hôte peut changer. */
+M.boutonLobby = function boutonLobby(question = "Ramener tous les joueurs au salon ?") {
+  const b = h("button.btn-salon.cache", { type: "button", title: "Ramener tous les joueurs au salon", onclick: async () => { if (M.estHote && await confirmer("Retour au salon ?", question, "Ramener tout le monde")) M.ramenerAuSalon(); } },
+    h("span.ico", { html: svg("salon", 18) }), "Lobby");
+  b.maj = () => b.classList.toggle("cache", !M.estHote); b.maj(); return b;
+};
+
+/* ---- écran de fin de partie commun : podium (ex aequo = même marche), tableau des points, récapitulatif du jeu, boutons.
+   o : { classement: [{ uid, nom, points }] (déjà trié, le plus de points d'abord), unite: "pt", titre (texte : sinon « X remporte la partie » / « Égalité : A et B »),
+         entete (élément au-dessus du titre, ex. dernier mot), recap (élément sous le tableau), maj(donnees) (appelée à chaque relecture du salon),
+         cooperatif (pas de classement : titre, entete et recap seulement) }.
+   Boutons : « Rejouer dans ce salon » (hôte ; sinon « En attente de l'hôte… ») et « Retour à l'accueil » ; le salon revient quand l'hôte relance. */
+M.resultats = function resultats(o = {}) {
+  const gen = ++M.gen, cl = o.classement || [], unite = o.unite || "pt", nombre = n => Socle.nombre ? Socle.nombre(n) : String(n);
+  const rang = {}; let r = 0; cl.forEach((x, i) => { if (i > 0 && x.points < cl[i - 1].points) r = i; rang[x.uid] = r; });
+  const gagnants = cl.filter(x => rang[x.uid] === 0).map(x => cap(x.nom));
+  const icoHote = uid => h("span.ico-hote", { "data-uid": uid, style: { color: "var(--texte2)", marginLeft: "6px", fontWeight: 400, fontSize: "14px" } });
+  const ordinal = n => `${n}<sup style="font-size:.45em;margin-left:1px;vertical-align:top;position:relative;top:.25em">${n === 1 ? "er" : "ème"}</sup>`;  // 1er, 2ème, 3ème (podium seulement : le tableau garde le chiffre seul)
+  const pts = n => `${nombre(n)} ${unite}${n > 1 ? "s" : ""}`;
+  const ordre = cl.length >= 3 ? [1, 0, 2] : cl.length === 2 ? [1, 0] : [0], hauteurs = [150, 110, 84];
+  const podium = h("div.podium", {}, ordre.map(k => { const x = cl[k], premier = rang[x.uid] === 0;
+    return h("div.centre", {}, premier ? h("div", { style: { color: "var(--mal-t)" }, html: `<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round">${Socle.dom.SVG.couronne}</svg>` }) : null,
+      h("div.gras.nom-podium", { style: { fontSize: "17px", margin: "6px 0 12px" } }, cap(x.nom), icoHote(x.uid)),
+      h("div.marche", { style: { height: hauteurs[rang[x.uid]] + "px", background: premier ? "var(--mal)" : "var(--tuile)", color: premier ? "var(--sur-mal)" : "var(--texte)" } },
+        h("div.rang", { html: ordinal(rang[x.uid] + 1) }), h("div.gras", { style: { fontSize: "16px" } }, pts(x.points)))); }));
+  const tab = h("div.tableau", {}, h("div.r.h", {}, h("span", { style: { width: "62px" } }, "#"), h("span", {}, "Joueur"), h("span.p", {}, "Points")),
+    cl.map(x => h("div.r" + (x.uid === FB.uid ? ".moi" : ""), {}, h("span", { style: { width: "62px" } }, String(rang[x.uid] + 1)), h("span.nom", {}, cap(x.nom) + (x.uid === FB.uid ? " (vous)" : ""), icoHote(x.uid)), h("span.p", {}, nombre(x.points)))));
+  const lobby = M.boutonLobby(), haut = h("div.barre-haut", {}, boutonRetour(() => { M.quitter(); M.accueil(); }, "Quitter", "Quitter"), lobby, h("div.titre", { style: { fontSize: "24px" } }, Socle.jeu.nom));
+  const zoneBoutons = h("div.ligne", { style: { gap: "16px", marginTop: "10px", flexWrap: "wrap", justifyContent: "center" } });
+  const majBoutons = () => {
+    lobby.maj();
+    let rejouer; if (M.estHote) rejouer = bouton("Rejouer dans ce salon", () => M.ramenerAuSalon(), { largeur: 280, grand: true });
+    else { rejouer = bouton("En attente de l'hôte…", () => {}, { largeur: 280, grand: true, variante: "discret" }); rejouer.disabled = true; }
+    zoneBoutons.replaceChildren(rejouer, bouton("Retour à l'accueil", () => { M.quitter(); M.accueil(); }, { largeur: 240, grand: true, variante: "discret" }));
+  };
+  const titre = o.titre || (gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et "));
+  ecran(haut, h("div.centre", { style: { padding: "18px 0 30px", gap: "0" } },
+    o.entete || null, h("div.titre", { style: { fontSize: "46px", margin: "0 0 14px", textAlign: "center" } }, titre),
+    o.cooperatif ? null : podium, o.cooperatif ? null : h("div", { style: { height: "18px" } }), o.cooperatif ? null : tab,
+    h("div", { style: { height: "14px" } }), o.recap || null, zoneBoutons));
+  majBoutons();
+  (async () => {
+    let hote = M.estHote;
+    while (gen === M.gen && M.lobby) {
+      await M.attendre(1000); if (gen !== M.gen || !M.lobby) return;
+      const d = await M.lireSalon(); if (gen !== M.gen || !d) continue;
+      M.verifierHote(d);
+      if (d.status === "waiting") { M.score = 0; M.salon(); return; }
+      const hid = (d.settings || {}).host_id;
+      document.querySelectorAll(".ico-hote").forEach(e => { e.textContent = e.dataset.uid === hid ? "(hôte)" : ""; });
+      if (hote !== M.estHote) { hote = M.estHote; majBoutons(); }
+      if (o.maj) { try { o.maj(d); } catch (e) {} }
+    }
+  })();
+};
+
 /* ---- salon : joueurs, code, réglages du jeu, lancement */
 function salon() {
   const gen = ++M.gen;
