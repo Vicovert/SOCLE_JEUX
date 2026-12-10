@@ -390,3 +390,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .icone.retour-pill.quitter { box-shadow: inset 0 0 0 1.5px var(--danger); color: var(--danger); }
 .entete .btn-salon { margin-left: 12px; }
 .barre-haut .btn-salon { margin-left: 4px; }
+
+/* page Statistiques : valeur à droite de chaque ligne */
+.valeur-stat { font-family: var(--f-chiffres); font-weight: 700; font-size: 18px; }
+.hist-l { cursor: pointer; }
