@@ -133,7 +133,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 .rg-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--texte2); transition: left .18s, background .18s; }
 .rg-sw.on { background: var(--mal); box-shadow: none; } .rg-sw.on::after { left: 23px; background: var(--sur-mal); }
 .rg-seg { display: flex; background: var(--fond); border-radius: 12px; padding: 4px; gap: 4px; }
-.rg-seg button { flex: 1; border: 0; background: none; padding: 9px 0; border-radius: 9px; font-family: var(--f-chiffres); font-weight: 700; font-size: 17px; color: var(--texte2); cursor: pointer; }
+.rg-seg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; line-height: 1.2; text-align: center; border: 0; background: none; padding: 9px 0; border-radius: 9px; font-family: var(--f-chiffres); font-weight: 700; font-size: 17px; color: var(--texte2); cursor: pointer; }
 .rg-seg button.on { background: var(--mal); color: var(--sur-mal); }
 .rg-plage { display: flex; align-items: center; gap: 8px; flex: none; }
 .rg-pas { display: flex; align-items: center; gap: 2px; background: var(--fond); border-radius: 12px; padding: 4px; }
@@ -394,3 +394,17 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 /* page Statistiques : valeur à droite de chaque ligne */
 .valeur-stat { font-family: var(--f-chiffres); font-weight: 700; font-size: 18px; }
 .hist-l { cursor: pointer; }
+
+/* graphique des statistiques (points + moyenne glissante) */
+.gr-carte { padding: 12px 12px 10px; }
+.graphique-stats { width: 100%; height: auto; display: block; }
+.gr-grille { stroke: var(--bordure); stroke-width: 1; }
+.gr-axe { stroke: none; fill: var(--texte2); font-size: 10px; font-family: var(--f-texte); font-weight: 600; }
+.gr-point { stroke: none; fill: var(--texte2); opacity: .45; }
+.gr-ligne { fill: none; stroke: var(--mal); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.gr-info { margin: 8px 4px 0; min-height: 18px; text-align: center; }
+.gr-aire { stroke: none; fill: var(--mal); opacity: .2; }
+.gr-repere { fill: var(--panneau); stroke: var(--mal); stroke-width: 2.5; }
+.gr-carte .rg-seg { margin-bottom: 10px; } .gr-carte .rg-seg button { font-size: 13px; padding: 8px 0; }
+.hist-l { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; } .hist-l:hover { background: color-mix(in srgb, var(--tuile) 40%, transparent); }
+.hist-ch { color: var(--texte2); display: flex; margin-left: -6px; }
