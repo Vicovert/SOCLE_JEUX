@@ -84,3 +84,19 @@ test("horloge : sa propre heure", () => {
   assert.ok(ok(b, "A", "socle/horloge/A", SV));
   assert.ok(!ok(b, "B", "socle/horloge/A", SV));
 });
+
+test("notifications : abonnements et préférences du joueur seulement, serveur illisible", () => {
+  const b = neuve();
+  const abo = { e: "https://fcm.googleapis.com/x", k: "cle", a: "auth", j: "remomy", d: "p123", t: SV };
+  assert.ok(ok(b, "A", "socle/push/A/abos/a1", abo));
+  assert.ok(!ok(b, "B", "socle/push/A/abos/a1", abo), "abonnement d'un autre");
+  assert.ok(!ok(b, "A", "socle/push/A/abos/a2", Object.assign({}, abo, { j: undefined })), "jeu manquant");
+  assert.ok(!ok(b, "A", "socle/push/A/abos/a3", Object.assign({}, abo, { e: "http://x" })), "adresse non https");
+  assert.ok(ok(b, "A", "socle/push/A/prefs", { ami: false, rappel_smout: true, heure: 19, fuseau: "Europe/Paris" }));
+  assert.ok(!ok(b, "A", "socle/push/A/prefs/ami", "oui"), "préférence non booléenne");
+  assert.ok(!ok(b, "A", "socle/push/A/prefs/heure", 30), "heure impossible");
+  assert.ok(ok(b, "A", "socle/push/A/joue/smout", { date: "2026-12-15", serie: 3 }));
+  assert.ok(!ok(b, "A", "socle/push/A/autre", 1), "clé inconnue");
+  assert.ok(b.peutLire("A", ["socle", "push", "A"]) && !b.peutLire("B", ["socle", "push", "A"]));
+  assert.ok(!b.peutLire("A", ["socle", "serveur"]) && !ok(b, "A", "socle/serveur/vapid", { d: "x" }), "serveur interdit aux joueurs");
+});
