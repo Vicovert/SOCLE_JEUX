@@ -21,17 +21,12 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
     return true;
   }
   /* courbe d'évolution « boursière » : toutes les parties (points { t: date en ms, v: valeur }), plage affichée au choix.
-     regrouper(points, plage, maintenant) → points { t, v (moyenne du groupe), n } : 1 j = chaque partie des dernières 24 h ; 7 j et 30 j = moyenne par jour ;
-     90 j et 1 an = moyenne par semaine ; Tout = moyenne par semaine (moins d'un an) ou par mois. */
+     regrouper(points, plage, maintenant = Date.now()) → les points de la plage, une partie = un point (jamais de moyenne par jour ni par semaine). */
   const JOUR = 864e5, PLAGES = { "1 j": JOUR, "7 j": 7 * JOUR, "30 j": 30 * JOUR, "90 j": 90 * JOUR, "1 an": 365 * JOUR, Tout: Infinity };
   function regrouper(points, plage, maintenant = Date.now()) {
     const debut = maintenant - (PLAGES[plage] || Infinity);   // jours glissants : les N derniers jours jusqu'à maintenant
     const l = points.filter(p => Number.isFinite(p.t) && Number.isFinite(p.v) && p.t >= debut).sort((a, b) => a.t - b.t);
-    if (plage === "1 j") return l.map(p => ({ t: p.t, v: p.v, n: 1 }));
-    const vieux = l.length ? l[0].t : maintenant, pas = plage === "7 j" || plage === "30 j" ? JOUR : plage === "90 j" || plage === "1 an" ? 7 * JOUR : (maintenant - vieux > 365 * JOUR ? 30 * JOUR : 7 * JOUR);
-    const g = new Map();
-    for (const p of l) { const k = Math.floor(p.t / pas); const e = g.get(k) || { s: 0, n: 0, t: 0 }; e.s += p.v; e.n++; e.t = Math.max(e.t, p.t); g.set(k, e); }
-    return [...g.values()].map(e => ({ t: e.t, v: e.s / e.n, n: e.n }));
+    return l.map(p => ({ t: p.t, v: p.v, n: 1 }));
   }
   const dateCourte = (t, plage) => new Date(t).toLocaleString("fr-FR", plage === "1 j" ? { hour: "2-digit", minute: "2-digit" } : plage === "Tout" || plage === "1 an" ? { day: "numeric", month: "short", year: "2-digit" } : { day: "numeric", month: "short" });
   function graphique(g) {
