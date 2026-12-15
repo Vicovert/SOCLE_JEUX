@@ -22,7 +22,8 @@ async function fetchLimite(url, o = {}, ms = 12000) {
 }
 
 const Notifs = Socle.Notifs = {
-  URL: "https://socle-notifs.vicdosreis.workers.dev",
+  // adresse du serveur ; en mode test (?test=1), aucun appel sauf adresse donnée (?notifs=<url>) : les robots ne préviennent personne
+  URL: (q => q.get("notifs") || (q.get("test") === "1" ? "" : "https://socle-notifs.vicdosreis.workers.dev"))(new URLSearchParams(location.search)),
   actif() { return !!jeu() && !!Socle.Compte; },
   possible() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && window.isSecureContext; },
   iosNavigateur() { return /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches; },
@@ -67,7 +68,7 @@ const Notifs = Socle.Notifs = {
   /* notifications activées sur cet appareil mais abonnement perdu ou effacé par le serveur : on se réabonne sans rien demander,
      au lancement puis au premier geste si le navigateur l'exige. Réenregistrer l'abonnement met aussi à jour « le jeu utilisé en dernier ». */
   async reparer(quand = "lancement") {
-    if (!this.actif() || this.enReparation || !this.possible() || !Compte().email()) return;
+    if (!this.actif() || !this.URL || this.enReparation || !this.possible() || !Compte().email()) return;
     const perm = Notification.permission, voulues = cfg().lire()[this.cle("voulues")];
     if (perm !== "granted" || voulues === false) { if (quand === "lancement") this.noter(voulues === false ? "coupees" : "perm"); return; }
     this.enReparation = true; let etape = "jeton", avant = "?";
@@ -126,11 +127,12 @@ const Notifs = Socle.Notifs = {
   },
   // l'expéditeur prévient le serveur (sans attendre : le jeu continue même s'il ne répond pas)
   async envoyer(type, cible, code) {
-    if (!this.actif() || !Compte().email() || !cible) return;
+    if (!this.actif() || !this.URL || !Compte().email() || !cible) return;
     try { const t = await FB().jeton(); if (t) fetch(`${this.URL}/notifier`, { method: "POST", headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify({ type, cible, jeu: jeu().id, code: code ? String(code) : undefined }) }).catch(() => {}); } catch (e) {}
   },
   async tester() {  // { delai } (secondes avant la notification) ou { erreur }
     try {
+      if (!this.URL) return { erreur: "Serveur de notifications absent (mode test)." };
       if (!(await this.abonnement())) return { erreur: "Cet appareil n'est pas abonné : coupe puis réactive l'interrupteur." };
       await this.reparer("test"); const t = await FB().jeton(); if (!t) return { erreur: PAS_DE_RESEAU };
       const r = await fetchLimite(`${this.URL}/tester`, { method: "POST", headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify({ jeu: jeu().id }) }), j = await r.json().catch(() => ({}));
