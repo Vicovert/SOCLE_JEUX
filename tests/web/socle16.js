@@ -81,8 +81,8 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   // options d'apparence du jeu : lettres des pastilles de thème, aperçu propre, roue des Réglages masquée sans réglagesJeu
   const ap = await A.evaluate(() => { Socle.jeu.lettresTheme = ["R", "É", "M", "O", "Y"]; Socle.jeu.apercuTheme = () => { window.APERCU = 1; }; Socle.themes();
     const l = [...document.querySelector(".carte-theme .mt").children].map(e => e.textContent).join(""), a = window.APERCU; delete Socle.jeu.apercuTheme;
-    const rg = Socle.jeu.reglagesJeu; Socle.jeu.reglagesJeu = null; Socle.accueil(); const sans = !!document.querySelector('[aria-label="Réglages"]'); Socle.jeu.reglagesJeu = rg; Socle.accueil(); return [l, a, sans, !!document.querySelector('[aria-label="Réglages"]')]; });
-  assert.deepStrictEqual(ap, ["RÉMOY", 1, false, true], "lettresTheme, apercuTheme, roue des réglages seulement avec reglagesJeu");
+    const rg = Socle.jeu.reglagesJeu, nt = Socle.jeu.notifications; Socle.jeu.reglagesJeu = null; Socle.jeu.notifications = null; Socle.accueil(); const sans = !!document.querySelector('[aria-label="Réglages"]'); Socle.jeu.reglagesJeu = rg; Socle.jeu.notifications = nt; Socle.accueil(); return [l, a, sans, !!document.querySelector('[aria-label="Réglages"]')]; });
+  assert.deepStrictEqual(ap, ["RÉMOY", 1, false, true], "lettresTheme, apercuTheme, roue des réglages seulement avec reglagesJeu ou notifications");
   // ligne d'ami dans un salon : « Dans un salon » + Rejoindre
   await ecrire(`socle/amis/${uidA}/${await C.evaluate(() => Socle.FB.uid)}`, true);
   assert.deepStrictEqual(erreurs, [], "aucune erreur de page : " + erreurs.join(" | "));
