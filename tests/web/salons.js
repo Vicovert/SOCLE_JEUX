@@ -104,7 +104,22 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   await E.$eval(".fenetre-mdp input", e => { e.value = ""; }); await E.type(".fenetre-mdp input", "secret"); await cliquerTexte(E, ".fenetre-mdp .btn", "Rejoindre");
   await attendreTexte(E, "Salon de Lea"); await attendreTexte(A, "Eve");
 
+  // un seul appareil (onglet) par compte : un 2e onglet du même compte (même contexte) rejoint le salon de E : le 1er onglet sort
+  // (message), le 2e garde la place, le joueur reste inscrit une seule fois
+  const E2 = await E.browserContext().newPage();
+  E2.on("pageerror", e => erreurs.push(String(e)));
+  await E2.setViewport({ width: 1000, height: 800 }); await E2.goto(URL, { waitUntil: "networkidle0" });
+  await E2.evaluate(c => Socle.Salons.rejoindre(c, "secret"), code2);
+  await attendreTexte(E2, "Salon de Lea");
+  await attendreTexte(E, "depuis un autre appareil ou un autre onglet", 12000);
+  assert.strictEqual(await E.evaluate(() => Socle.Salons.lobby), "", "1er onglet sorti du salon");
+  await sleep(1500);
+  d = await etat(); const uidE = await E2.evaluate(() => Socle.FB.uid);
+  assert.ok(d.demo.lobbies[code2].players[uidE], "la place reste au 2e onglet");
+  assert.strictEqual(d.demo.lobbies[code2].players[uidE].appareil, await E2.evaluate(() => Socle.Salons.appareil), "identifiant du 2e onglet");
+  assert.strictEqual(await E2.evaluate(() => Socle.Salons.lobby), code2, "2e onglet toujours dans le salon");
+
   assert.deepStrictEqual(erreurs, [], "erreurs dans les pages");
-  console.log("salons : OK (création, liste, réglages, lancement, demande d'entrée, retour au salon, reprise, départ de l'hôte, mot de passe)");
+  console.log("salons : OK (un appareil par compte, création, liste, réglages, lancement, demande d'entrée, retour au salon, reprise, départ de l'hôte, mot de passe)");
   await b.close(); fb.fermer(); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
