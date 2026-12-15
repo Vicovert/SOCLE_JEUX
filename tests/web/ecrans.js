@@ -33,6 +33,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // réglages : la section du jeu est affichée ; retour à l'accueil
   await p.click('[aria-label="Réglages"]'); await sleep(200);
   assert.ok((await texte()).toLowerCase().includes("réglage du faux jeu"), "section du jeu");
+  // notifications (le jeu les active) : sans compte, on propose d'en créer un
+  assert.ok(await p.evaluate(() => Socle.Notifs.actif()), "notifications actives pour ce jeu");
+  assert.ok((await texte()).includes("Avec un compte seulement"), "section Notifications sans compte");
+  // notification touchée : « ?ouvrir=amis » ouvre le panneau Amis (hors partie)
+  await p.evaluate(() => Socle.Notifs.ouvrir("?ouvrir=amis")); await sleep(300);
+  assert.ok(await p.evaluate(() => !!document.querySelector(".ti-onglet")), "panneau Amis ouvert");
+  await p.evaluate(() => document.querySelectorAll(".voile, .tiroir").forEach(x => x.remove()));
+  await p.click('[aria-label="Réglages"]').catch(() => {}); await sleep(100);
   await p.click(".retour-pill"); await sleep(200);
   assert.strictEqual((await p.$$(".carte-menu")).length, 2, "retour à l'accueil");
   // retour du téléphone en partie : le jeu gère lui-même sa confirmation (une seule fenêtre, pas deux)

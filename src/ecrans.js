@@ -1,5 +1,5 @@
 /* Socle — écrans communs : accueil (gabarit), Réglages, Thèmes, créateur de thème (repris de SMOUT, sans rien du Motus ni du compte).
-   Un jeu s'enregistre avec Socle.demarrer({ id, nom, version, slogan, logo, entrees, reglagesJeu?, statistiques?, retour? }),
+   Un jeu s'enregistre avec Socle.demarrer({ id, nom, version, slogan, logo, entrees, reglagesJeu?, statistiques?, notifications?, retour? }),
    ou seulement Socle.brancher(jeu) pour garder ses propres écrans (thème, compte, amis, synchro, sans accueil ni écouteur du retour). */
 "use strict";
 var Socle = globalThis.Socle = globalThis.Socle || {};
@@ -14,11 +14,13 @@ const roundRect = (ctx, x, y, w, h_, r) => { ctx.beginPath(); ctx.roundRect(x, y
 Socle.brancher = jeu => {
   Socle.jeu = jeu; Socle.choisirJeu(jeu.id); Socle.chargerTheme();
   if (Socle.Compte) { Socle.Compte.demarrer(); Socle.Amis.demarrer(); if (Socle.Compte.email()) Socle.FB.jeton().then(t => t && Socle.FB.synchro()); }
+  if (Socle.Notifs) Socle.Notifs.demarrer();
 };
 Socle.demarrer = jeu => {
   if (jeu.retour !== false) installerRetour();   // demarrer({ retour: false }) : le jeu gère lui-même le bouton retour
   Socle.jeu = jeu; Socle.choisirJeu(jeu.id); Socle.chargerTheme(); Socle.accueil();
   if (Socle.Compte) { Socle.Compte.demarrer(); Socle.Amis.demarrer(); if (Socle.Compte.email()) Socle.FB.jeton().then(t => t && Socle.FB.synchro()); }
+  if (Socle.Notifs) Socle.Notifs.demarrer();
 };
 Socle.accueil = function accueil() {
   const j = Socle.jeu;
@@ -29,7 +31,7 @@ Socle.accueil = function accueil() {
       h("div.t2.version", { style: { marginRight: "auto", fontSize: "14px" } }, `v${j.version}`),
       icone("palette", () => Socle.themes(), true, "Thèmes"),
       j.statistiques ? icone("stats", () => j.statistiques(), true, "Statistiques") : null,
-      j.reglagesJeu ? icone("engrenage", () => Socle.reglages(), true, "Réglages") : null, Socle.boutonProfil ? Socle.boutonProfil() : null),
+      j.reglagesJeu || j.notifications ? icone("engrenage", () => Socle.reglages(), true, "Réglages") : null, Socle.boutonProfil ? Socle.boutonProfil() : null),
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "16px 0 28px" } },
       j.logo(), ...(j.slogan ? [h("div.t2", { style: { fontSize: "19px", margin: "0 0 22px" } }, j.slogan)] : []), ...lignes));
   Socle.enAccueil = true;
@@ -37,10 +39,11 @@ Socle.accueil = function accueil() {
 };
 Socle.nommerEcran(Socle.accueil, "Accueil");
 
-/* ---- Réglages : ceux du jeu (le thème se choisit avec la palette de l'accueil) */
+/* ---- Réglages : notifications (si le jeu les active), puis ceux du jeu (le thème se choisit avec la palette de l'accueil) */
 Socle.reglages = function reglages() {
   const page = h("div.rg.page-reglages", {}, h("div.rg-titre", {}, "Réglages"));
   ecran(entete("", Socle.accueil), page);
+  if (Socle.Notifs && Socle.Notifs.actif()) page.append(...[].concat(Socle.Notifs.section()));
   const extra = Socle.jeu.reglagesJeu && Socle.jeu.reglagesJeu();
   if (extra) page.append(...[].concat(extra));
 };

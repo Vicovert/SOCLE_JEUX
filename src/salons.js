@@ -585,6 +585,7 @@ M.lireInvitations = async function () {
 M.inviter = async function (ami) {
   const code = M.lobby; if (!code || M.spectateur || !ami) return false;
   const ok = await FB.ok("PUT", J(`invitations/${ami}/${code}`), { de: FB.uid, pseudo: Socle.pseudo(), t: SV });
+  if (ok && Socle.Notifs) Socle.Notifs.envoyer("invitation", ami, code);  // vraie notification sur le téléphone de l'ami (si le jeu les active)
   if (ok && multi().apresInvitation) { try { multi().apresInvitation(ami, code); } catch (e) {} }
   return ok;
 };

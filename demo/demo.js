@@ -25,6 +25,7 @@ Socle.demarrer({
   entrees: [
     { titre: "Premier", sousTitre: "Une première entrée", action: () => {}, classe: ".solo" },
     { titre: "Multijoueur", sousTitre: "Salons", action: () => Socle.Salons.accueil(), classe: ".multi" }],
+  notifications: { rappel: { nom: "Rappel du faux jeu" } },
   reglagesJeu: () => groupeReglages("Réglage du faux jeu", ligneReglage("reglages", "Une option", interrupteur(true, () => {}))),
   statistiques: () => {},
   multi: {

@@ -93,6 +93,95 @@
           ".write": "auth != null && auth.uid === $uid",
           ".validate": "newData.isNumber() && newData.val() <= now + 5000"
         }
+      },
+      "push": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "abos": {
+            "$id": {
+              ".validate": "newData.hasChildren(['e', 'k', 'a', 'j']) && $id.length <= 40",
+              "e": {
+                ".validate": "newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 800"
+              },
+              "k": {
+                ".validate": "newData.isString() && newData.val().length <= 120"
+              },
+              "a": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "j": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{2,20}$/)"
+              },
+              "d": {
+                ".validate": "newData.isString() && newData.val().length <= 20"
+              },
+              "t": {
+                ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+              },
+              "$autre": {
+                ".validate": false
+              }
+            }
+          },
+          "prefs": {
+            "heure": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 23"
+            },
+            "fuseau": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "$type": {
+              ".validate": "newData.isBoolean() && $type.matches(/^[a-z0-9_]{2,30}$/)"
+            }
+          },
+          "joue": {
+            "$jeu": {
+              ".validate": "newData.hasChildren(['date']) && $jeu.matches(/^[a-z0-9]{2,20}$/)",
+              "date": {
+                ".validate": "newData.isString() && newData.val().length === 10"
+              },
+              "serie": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+              },
+              "$autre": {
+                ".validate": false
+              }
+            }
+          },
+          "diag": {
+            "$app": {
+              ".validate": "newData.hasChildren(['t', 'v', 'etape']) && $app.length <= 20",
+              "t": {
+                ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+              },
+              "v": {
+                ".validate": "newData.isString() && newData.val().length <= 10"
+              },
+              "j": {
+                ".validate": "newData.isString() && newData.val().length <= 20"
+              },
+              "perm": {
+                ".validate": "newData.isString() && newData.val().length <= 10"
+              },
+              "abo": {
+                ".validate": "newData.isString() && newData.val().length <= 12"
+              },
+              "etape": {
+                ".validate": "newData.isString() && newData.val().length <= 30"
+              },
+              "err": {
+                ".validate": "newData.isString() && newData.val().length <= 120"
+              },
+              "$autre": {
+                ".validate": false
+              }
+            }
+          },
+          "$autre": {
+            ".validate": false
+          }
+        }
       }
     }
   }
