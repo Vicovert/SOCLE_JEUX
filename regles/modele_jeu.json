@@ -83,6 +83,9 @@
             "$k": {
               ".validate": "newData.isString() && newData.val().length <= 9"
             }
+          },
+          "appareil": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
           }
         }
       },
