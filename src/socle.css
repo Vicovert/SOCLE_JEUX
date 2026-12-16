@@ -448,6 +448,7 @@ html:has(.voile:not(.cache)), html:has(.tiroir:not(.cache)) { overflow: hidden; 
 @media (max-width: 760px) {
   .cl-l { gap: 5px; padding: 5px 4px; } .cl-tete { gap: 5px; padding: 0 4px 4px; }
   .cl-col { width: 52px; } .cl-tete .cl-col { font-size: 10px; } .cl-col .med { font-size: 9px; margin-right: 1px; }
-  .cl-n4 .cl-col.c1 { width: 42px; } .cl-n4 .cl-col.c2 { width: 30px; } .cl-n4 .cl-col.c3 { width: 38px; } .cl-n4 .cl-col.c4 { width: 58px; } .cl-n4 .puce { padding: 3px 6px; font-size: 12px; }
+  .cl-n4 .cl-col.c1 { width: 34px; } .cl-n4 .cl-col.c2 { width: 26px; } .cl-n4 .cl-col.c3 { width: 32px; } .cl-n4 .cl-col.c4 { width: 50px; } .cl-n4 .puce { padding: 3px 4px; font-size: 11.5px; } .cl-n4 .cl-col.cl-brut { font-size: 11px; } .cl-n4 .cl-tete .cl-col { font-size: 9.5px; }
+  .cl-n4 .cl-l .det { font-size: 11px; letter-spacing: -.1px; }
   .classement .flamme { font-size: 11px; padding: 1px 3px; margin-left: 3px; } .classement .coupe { font-size: 10px; padding: 0 3px; margin-left: 2px; }
 }
