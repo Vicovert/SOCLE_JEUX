@@ -25,6 +25,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluate(() => { delete Socle.jeu.accueilBas; Socle.accueil(); });
   assert.ok(!(await p.$(".accueil-bas")), "sans accueilBas : rien");
 
+  // série de jours du joueur (jeu.serie) : pastille 🔥 à côté de l'avatar de l'accueil
+  await p.evaluate(() => { Socle.jeu.serie = () => 4; Socle.accueil(); });
+  assert.strictEqual(await p.evaluate(() => (document.querySelector(".avatar-accueil .flamme.sur-avatar") || {}).textContent), "🔥 4", "flamme à côté de l'avatar");
+  await p.evaluate(() => { Socle.jeu.serie = () => 0; Socle.accueil(); });
+  assert.ok(!(await p.$(".avatar-accueil .flamme")), "pas de flamme à zéro");
+  await p.evaluate(() => { delete Socle.jeu.serie; });
+
   // sousTitre peut être une fonction (texte recalculé à chaque affichage de l'accueil)
   await p.evaluate(() => { let n = 0; Socle.jeu.entrees[0].sousTitre = () => "Affichage " + (++n); Socle.accueil(); Socle.accueil(); });
   assert.strictEqual(await p.evaluate(() => document.querySelector(".carte-menu .s").textContent), "Affichage 2", "sousTitre fonction : recalculé");

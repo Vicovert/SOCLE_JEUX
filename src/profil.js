@@ -24,7 +24,7 @@ Socle.avatar = avatar; Socle.capitaliser = capitaliser; Socle.couleurAvatar = co
 
 // avatar de l'accueil : ouvre le panneau ; pastille rouge = demandes d'amis reçues
 Socle.boutonProfil = () => {
-  const b = h("div.avatar-accueil.bouton-amis", {}, avatar(Socle.pseudo(), 46, 0, () => panneauProfil()), h("span.badge.cache"));
+  const b = h("div.avatar-accueil.bouton-amis", {}, avatar(Socle.pseudo(), 46, 0, () => panneauProfil()), (Socle.jeu && typeof Socle.jeu.serie === "function" && Socle.jeu.serie() > 0) ? h("span.flamme.sur-avatar", {}, "🔥 " + Socle.jeu.serie()) : null, h("span.badge.cache"));   // jeu.serie() : série de jours en cours (pastille comme SMOUT)
   b.firstChild.setAttribute("role", "button"); b.firstChild.setAttribute("aria-label", "Profil et amis");
   setTimeout(majPastille, 0); return b;
 };

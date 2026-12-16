@@ -411,26 +411,43 @@ html:has(.voile:not(.cache)), html:has(.tiroir:not(.cache)) { overflow: hidden; 
 .hist-ch { color: var(--texte2); display: flex; margin-left: -6px; }
 
 /* classement commun (Socle.classement), même présentation que SMOUT */
-.classement { background: var(--panneau); border: 1px solid var(--bordure); border-radius: 16px; padding: 14px 14px 12px; width: min(560px, 100%); text-align: left; user-select: none; -webkit-user-select: none; }
+.classement { background: var(--panneau); border: 1px solid var(--bordure); border-radius: 16px; padding: 14px 14px 12px; width: min(580px, 100%); text-align: left; user-select: none; -webkit-user-select: none; }
 .classement .tt { display: flex; align-items: center; gap: 8px; font: 700 16px var(--f-texte); margin-bottom: 8px; color: var(--texte); }
 .classement .tt span svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 .cl-l { display: flex; align-items: center; gap: 10px; padding: 5px 8px; min-height: 46px; border-radius: 8px; font-size: 14px; color: var(--texte); }
 .cl-l .r { width: 22px; font-family: var(--f-chiffres); color: var(--texte2); text-align: right; flex: none; }
 .cl-l.top1 .r { color: var(--mal-t); }
 .cl-l .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.cl-l .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-l .n { font-weight: 600; display: flex; align-items: center; min-width: 0; }
+.cl-l .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cl-l .n .flamme, .cl-l .n .coupe { flex: none; }
 .cl-l .det { font-size: 11.5px; color: var(--texte2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-l .det.j-ok { color: var(--succes); } .cl-l .det.j-rate { color: var(--danger); }
 .cl-l.moi { background: var(--tuile); box-shadow: inset 3px 0 0 var(--mal); position: sticky; top: 0; bottom: 0; z-index: 1; }
 .cl-corps { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .cl-tete { display: flex; gap: 10px; padding: 0 8px 4px; font-size: 11px; color: var(--texte2); font-weight: 600; white-space: nowrap; }
 .cl-tete .n { flex: 1; }
-.cl-col { width: 70px; text-align: right; flex: none; }
+.cl-col { width: 64px; text-align: right; flex: none; }
 .cl-tete .cl-col { font-size: 11px; white-space: normal; line-height: 1.15; }
+.cl-col.cl-brut { text-align: center; color: var(--texte2); font-weight: 600; font-size: 12px; }
+.cl-col .med { font-size: 11px; margin-right: 2px; }
+.cl-n4 .cl-col.c1 { width: 62px; } .cl-n4 .cl-col.c2 { width: 48px; } .cl-n4 .cl-col.c3 { width: 66px; } .cl-n4 .cl-col.c4 { width: 70px; }
 .cl-note { font-size: 12px; color: var(--texte2); margin-top: 8px; min-height: 14px; }
+.cl-prec { margin: 2px 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--tuile); font-size: 12px; color: var(--texte); } .cl-prec-t { margin-bottom: 3px; }
+.cl-prec-p { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--texte2); font-weight: 600; } .cl-prec-g { display: flex; gap: 12px; flex-wrap: wrap; } .cl-prec-m { color: var(--texte); white-space: nowrap; }
 .puce { display: inline-block; font-family: var(--f-chiffres); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 3px 9px; text-align: center; white-space: nowrap; }
 .p-ok { background: color-mix(in srgb, var(--succes) 18%, transparent); color: var(--succes); }
 .p-rate { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
 .p-pas { background: var(--tuile); color: var(--texte2); }
-.p-serie { background: color-mix(in srgb, var(--mal) 16%, transparent); color: var(--mal-t); }
+.p-serie, .p-moyen { background: color-mix(in srgb, var(--mal) 16%, transparent); color: var(--mal-t); }
 .p-temps { background: color-mix(in srgb, var(--texte) 10%, transparent); color: var(--texte); }
-@media (max-width: 760px) { .cl-l { gap: 6px; padding: 5px 4px; } .cl-tete { gap: 6px; padding: 0 4px 4px; } .cl-col { width: 56px; } .cl-tete .cl-col { font-size: 10px; } }
+.flamme { display: inline-flex; align-items: center; font-family: var(--f-chiffres); font-weight: 700; font-size: 12px; color: var(--mal-t); background: color-mix(in srgb, var(--mal) 16%, transparent); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+.flamme.zero { color: var(--texte2); background: var(--tuile); font-weight: 600; }
+.flamme.sur-avatar { position: absolute; right: -12px; bottom: -8px; margin: 0; background: var(--panneau); border: 1.5px solid var(--mal); padding: 0 6px; pointer-events: none; }
+.coupe { display: inline-flex; align-items: center; font-family: var(--f-chiffres); font-weight: 700; font-size: 11px; padding: 0 6px; border-radius: 9px; background: color-mix(in srgb, var(--mal) 18%, transparent); color: var(--mal-t); margin-left: 4px; }
+@media (max-width: 760px) {
+  .cl-l { gap: 5px; padding: 5px 4px; } .cl-tete { gap: 5px; padding: 0 4px 4px; }
+  .cl-col { width: 52px; } .cl-tete .cl-col { font-size: 10px; } .cl-col .med { font-size: 9px; margin-right: 1px; }
+  .cl-n4 .cl-col.c1 { width: 40px; } .cl-n4 .cl-col.c2 { width: 34px; } .cl-n4 .cl-col.c3 { width: 42px; } .cl-n4 .cl-col.c4 { width: 40px; }
+  .classement .flamme { font-size: 11px; padding: 1px 3px; margin-left: 3px; } .classement .coupe { font-size: 10px; padding: 0 3px; margin-left: 2px; }
+}
