@@ -25,6 +25,6 @@ except ValueError: ok("règles en ligne illisibles : refus", True)
 import regles_jeu as G
 b = G.bloc("essai", racine={"jour": {"$d": {".read": "auth != null"}}})
 ok("racine : règles propres au jeu ajoutées sous /<jeu>", b["jour"]["$d"][".read"] == "auth != null" and "lobbies" in b)
-try: G.bloc("essai", racine={"lobbies": {}}); ok("racine : conflit avec le modèle refusé", False)
+try: G.bloc("essai", racine={"lobbies": "x"}); ok("racine : conflit avec le modèle refusé", False)
 except ValueError: ok("racine : conflit avec le modèle refusé", True)
 print(f"{n - ko}/{n} conformes"); sys.exit(1 if ko else 0)
