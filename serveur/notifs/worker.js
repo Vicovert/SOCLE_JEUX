@@ -16,7 +16,7 @@ const SITE = "https://vicovert.github.io/";
 // jeux connus : nom (titre de la notification), adresse ; rappel quotidien facultatif (texte, lien ; préférence rappel_<jeu>, vraie par défaut)
 const JEUX = {
   smout: { nom: "SMOUT", site: "https://vicovert.github.io/SMOUT/", rappel: { texte: "Le mot du jour t'attend", lien: "?ouvrir=mdj" } },
-  remomy: { nom: "RÉMOMY", site: "https://vicovert.github.io/REMOMY/" },
+  remomy: { nom: "RÉMOMY", site: "https://vicovert.github.io/REMOMY/", rappel: { texte: "La Mémoire du jour t'attend", lien: "?ouvrir=jour" } },
 };
 
 const enc = s => new TextEncoder().encode(s);
