@@ -1,5 +1,6 @@
 /* Socle — écrans communs : accueil (gabarit), Réglages, Thèmes, créateur de thème (repris de SMOUT, sans rien du Motus ni du compte).
-   Un jeu s'enregistre avec Socle.demarrer({ id, nom, version, slogan, logo, entrees, reglagesJeu?, statistiques?, notifications?, retour? }),
+   Un jeu s'enregistre avec Socle.demarrer({ id, nom, version, slogan, logo, entrees, reglagesJeu?, statistiques?, notifications?, retour?, accueilBas?() }),
+   accueilBas : élément (ou promesse d'élément) affiché sous les cartes de l'accueil, par exemple un classement,
    ou seulement Socle.brancher(jeu) pour garder ses propres écrans (thème, compte, amis, synchro, sans accueil ni écouteur du retour). */
 "use strict";
 var Socle = globalThis.Socle = globalThis.Socle || {};
@@ -25,6 +26,8 @@ Socle.demarrer = jeu => {
 Socle.accueil = function accueil() {
   const j = Socle.jeu;
   const carte = e => h("button.carte-menu" + (e.classe || ""), { onclick: e.action }, h("div", {}, h("div.t", {}, e.titre), e.sousTitre ? h("div.s", {}, e.sousTitre) : null), h("span.chevron", { html: svg("chevron", 22) }));
+  const bas = h("div.accueil-bas", { style: { width: "100%", display: "flex", justifyContent: "center", marginTop: "14px" } });
+  if (j.accueilBas) Promise.resolve().then(() => j.accueilBas()).then(e => { if (e && bas.isConnected) bas.append(e); }).catch(() => {});
   const lignes = []; for (let i = 0; i < j.entrees.length; i += 2) lignes.push(h("div.menu-ligne", {}, ...j.entrees.slice(i, i + 2).map(carte)));
   ecran(
     h("div.ligne", { style: { justifyContent: "flex-end", gap: "16px", padding: "22px 28px 0" } },
@@ -33,7 +36,7 @@ Socle.accueil = function accueil() {
       j.statistiques ? icone("stats", () => j.statistiques(), true, "Statistiques") : null,
       j.reglagesJeu || j.notifications ? icone("engrenage", () => Socle.reglages(), true, "Réglages") : null, Socle.boutonProfil ? Socle.boutonProfil() : null),
     h("div.centre", { style: { flex: 1, justifyContent: "safe center", gap: "12px", padding: "16px 0 28px" } },
-      j.logo(), ...(j.slogan ? [h("div.t2", { style: { fontSize: "19px", margin: "0 0 22px" } }, j.slogan)] : []), ...lignes));
+      j.logo(), ...(j.slogan ? [h("div.t2", { style: { fontSize: "19px", margin: "0 0 22px" } }, j.slogan)] : []), ...lignes, ...(j.accueilBas ? [bas] : [])));
   Socle.enAccueil = true;
   if (Socle.exigerPseudo) setTimeout(Socle.exigerPseudo, 400);
 };

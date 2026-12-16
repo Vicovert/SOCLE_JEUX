@@ -18,6 +18,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert.strictEqual(await p.evaluate(() => getComputedStyle(document.body).userSelect), "none", "texte non sélectionnable");
   assert.ok(!(await texte()).includes("Un faux jeu"), "pas de slogan quand le jeu n'en donne pas");
 
+  // accueilBas : bloc du jeu (même asynchrone) sous les cartes, par exemple un classement
+  await p.evaluate(() => { Socle.jeu.accueilBas = () => new Promise(r => setTimeout(() => r(Socle.dom.h("div.test-bas", {}, "Classement du jeu")), 50)); Socle.accueil(); });
+  await p.waitForSelector(".centre .accueil-bas .test-bas");
+  assert.ok((await p.evaluate(() => document.querySelector(".centre").lastElementChild.classList.contains("accueil-bas"))), "le bloc est sous les cartes");
+  await p.evaluate(() => { delete Socle.jeu.accueilBas; Socle.accueil(); });
+  assert.ok(!(await p.$(".accueil-bas")), "sans accueilBas : rien");
+
   // thèmes : choisir un autre thème, l'appliquer, recharger : il est conservé
   await p.click('[aria-label="Thèmes"]'); await sleep(200);
   const cartes = await p.$$(".carte-theme"); assert.ok(cartes.length >= 40, "40 thèmes listés");
