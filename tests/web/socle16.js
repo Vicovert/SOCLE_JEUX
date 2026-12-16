@@ -49,10 +49,20 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   assert.deepStrictEqual(await A.evaluate(() => { Socle.Salons.memoriser(); return Socle.config.lire().partie_en_cours.extra; }), { graine: 99 }, "reprise() mémorisée");
 
   // « Inviter » : invitation écrite au bon format, apresInvitation appelée
+  assert.strictEqual(await A.evaluate(() => Socle.Salons.delaiInviter), 15000, "« Invité ✓ » dure 15 s");
+  await A.evaluate(() => { Socle.Salons.delaiInviter = 700; });  // (réduit pour le test)
   await A.click(".tiroir-inviter .btn-inviter"); await attendre(A, () => document.querySelector(".invite-ok"), "Invité ✓");
   await attendre(A, () => (window.DEMO_INVITES || []).length === 1, "apresInvitation");
   d = await etat(); const inv = d.demo.invitations[uidB][code];
   assert.strictEqual(inv.de, uidA); assert.strictEqual(inv.pseudo, "LEA"); assert.ok(typeof inv.t === "number", "format { de, pseudo, t }");
+  // après le délai, « Inviter » revient et réinvite (nouvelle invitation)
+  await attendre(A, () => !document.querySelector(".invite-ok") && document.querySelector(".tiroir-inviter .btn-inviter"), "le bouton Inviter revient");
+  await A.click(".tiroir-inviter .btn-inviter"); await attendre(A, () => (window.DEMO_INVITES || []).length === 2, "deuxième invitation");
+  // page figée derrière le tiroir ; toucher à côté le ferme
+  assert.strictEqual(await A.evaluate(() => getComputedStyle(document.documentElement).overflow), "hidden", "page figée derrière le tiroir");
+  await A.evaluate(() => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+  await attendre(A, () => document.querySelector(".tiroir-inviter").classList.contains("cache"), "tiroir fermé en touchant à côté");
+  assert.notStrictEqual(await A.evaluate(() => getComputedStyle(document.documentElement).overflow), "hidden", "page libérée");
   await A.evaluate(() => Socle.dom.ecran()); assert.ok(!(await A.$(".tiroir-inviter")), "le tiroir se ferme avec l'écran");
   // B voit l'invitation dans son panneau Amis (section Invitations) et le bandeau, « Rejoindre » le fait entrer dans le salon
   await attendre(B, () => document.querySelector(".bandeau-inv"), "bandeau d'invitation chez B");

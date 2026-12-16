@@ -597,8 +597,12 @@ M.lireInvitations = async function () {
   const inv = await FB.get(J(`invitations/${FB.uid}`)) || {}, now = FB.maintenant() * 1000;
   return Object.fromEntries(Object.entries(inv).filter(([, x]) => x && now - (x.t || 0) < DELAI_INVITATION));
 };
+M.delaiInviter = 15000;  // un même ami ne peut être invité qu'une fois toutes les 15 s
+const dernieresInvitations = {};
 M.inviter = async function (ami) {
   const code = M.lobby; if (!code || M.spectateur || !ami) return false;
+  if (Date.now() - (dernieresInvitations[code + ami] || 0) < M.delaiInviter) return false;
+  dernieresInvitations[code + ami] = Date.now();
   const ok = await FB.ok("PUT", J(`invitations/${ami}/${code}`), { de: FB.uid, pseudo: Socle.pseudo(), t: SV });
   if (ok && Socle.Notifs) Socle.Notifs.envoyer("invitation", ami, code);  // vraie notification sur le téléphone de l'ami (si le jeu les active)
   if (ok && multi().apresInvitation) { try { multi().apresInvitation(ami, code); } catch (e) {} }
@@ -644,12 +648,15 @@ M.entrerParCode = async function (code, invitation = false) {
 function panneauInviter() {
   const liste = h("div.liste-inv"), t = h("div.tiroir.tiroir-inviter.cache", {}, h("div.tete-tiroir", {}, h("span", {}, "Inviter des amis"), icone("fermer", () => t.classList.add("cache"), false, "Fermer")), liste);
   const invites = new Set(), A = () => Socle.Amis;
+  // toucher ou cliquer hors du tiroir le ferme (comme le tiroir Profil / Amis)
+  const dehors = e => { if (!t.isConnected) return document.removeEventListener("pointerdown", dehors, true); if (!t.classList.contains("cache") && !t.contains(e.target) && !(e.target.closest && e.target.closest(".btn-inviter-amis"))) t.classList.add("cache"); };
+  document.addEventListener("pointerdown", dehors, true);
   t.ouvrir = async () => {
     t.classList.remove("cache"); await A().charger();
     const ids = Object.keys(A().liste).sort((a, b) => Number(A().statut(A().profils[b])[2]) - Number(A().statut(A().profils[a])[2]));
     liste.replaceChildren(...(ids.length ? ids.map((u, i) => { const p = A().profils[u] || {}, [st, cls, on] = A().statut(p), zone = h("div.act");
       const maj = () => zone.replaceChildren(invites.has(u) ? h("span.t2.invite-ok", { style: { fontSize: "14px", color: "var(--succes)" } }, "Invité ✓")
-        : (b => { b.classList.add("btn-inviter"); return b; })(bouton("Inviter", async () => { if (await M.inviter(u)) { invites.add(u); maj(); } }, { variante: on ? undefined : "discret", largeur: 92 })));
+        : (b => { b.classList.add("btn-inviter"); return b; })(bouton("Inviter", async () => { if (await M.inviter(u)) { invites.add(u); maj(); setTimeout(() => { invites.delete(u); if (liste.isConnected) maj(); }, M.delaiInviter); } }, { variante: on ? undefined : "discret", largeur: 92 })));
       maj(); return h("div.ami", {}, Socle.avatar(p.pseudo || "?", 32, i), h("div", {}, h("div.n", {}, cap(p.pseudo || "?")), h("div.st", {}, h("span.pt." + cls), st)), zone); })
       : [h("div.t2", { style: { fontSize: "14px" } }, Socle.Compte && Socle.Compte.email() ? "Pas encore d'amis : ajoute-les depuis l'écran Amis." : "Crée un compte pour avoir des amis.")]));
   };
