@@ -25,6 +25,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluate(() => { delete Socle.jeu.accueilBas; Socle.accueil(); });
   assert.ok(!(await p.$(".accueil-bas")), "sans accueilBas : rien");
 
+  // sousTitre peut être une fonction (texte recalculé à chaque affichage de l'accueil)
+  await p.evaluate(() => { let n = 0; Socle.jeu.entrees[0].sousTitre = () => "Affichage " + (++n); Socle.accueil(); Socle.accueil(); });
+  assert.strictEqual(await p.evaluate(() => document.querySelector(".carte-menu .s").textContent), "Affichage 2", "sousTitre fonction : recalculé");
+
   // thèmes : choisir un autre thème, l'appliquer, recharger : il est conservé
   await p.click('[aria-label="Thèmes"]'); await sleep(200);
   const cartes = await p.$$(".carte-theme"); assert.ok(cartes.length >= 40, "40 thèmes listés");

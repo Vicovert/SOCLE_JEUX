@@ -25,7 +25,8 @@ Socle.demarrer = jeu => {
 };
 Socle.accueil = function accueil() {
   const j = Socle.jeu;
-  const carte = e => h("button.carte-menu" + (e.classe || ""), { onclick: e.action }, h("div", {}, h("div.t", {}, e.titre), e.sousTitre ? h("div.s", {}, e.sousTitre) : null), h("span.chevron", { html: svg("chevron", 22) }));
+  const carte = e => { const sous = typeof e.sousTitre === "function" ? e.sousTitre() : e.sousTitre;   // sousTitre : texte, ou fonction recalculée à chaque affichage
+    return h("button.carte-menu" + (e.classe || ""), { onclick: e.action }, h("div", {}, h("div.t", {}, e.titre), sous ? h("div.s", {}, sous) : null), h("span.chevron", { html: svg("chevron", 22) })); };
   const bas = h("div.accueil-bas", { style: { width: "100%", display: "flex", justifyContent: "center", marginTop: "14px" } });
   if (j.accueilBas) Promise.resolve().then(() => j.accueilBas()).then(e => { if (e && bas.isConnected) bas.append(e); }).catch(() => {});
   const lignes = []; for (let i = 0; i < j.entrees.length; i += 2) lignes.push(h("div.menu-ligne", {}, ...j.entrees.slice(i, i + 2).map(carte)));
