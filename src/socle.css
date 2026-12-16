@@ -484,3 +484,4 @@ html:has(.voile:not(.cache)), html:has(.tiroir:not(.cache)) { overflow: hidden; 
   .chat-fermer, .chat-bouton, .chat-voile, .chat-bulle { display: none !important; }
   body.chat-pc { padding-right: 290px; }
 }
+.cl-l.ouvrable { cursor: pointer; }
