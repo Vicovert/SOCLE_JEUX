@@ -485,3 +485,4 @@ html:has(.voile:not(.cache)), html:has(.tiroir:not(.cache)) { overflow: hidden; 
   body.chat-pc { padding-right: 290px; }
 }
 .cl-l.ouvrable { cursor: pointer; }
+.chat-champ::placeholder { color: var(--texte2); opacity: 1; }
