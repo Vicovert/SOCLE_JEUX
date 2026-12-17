@@ -74,6 +74,11 @@ function panneauProfil(onglet = "amis", apres = null) {
   const fermer = () => { if (!ouvert) return; ouvert = false; v.remove(); clearInterval(minuteur); arreter(); if (apres) apres(); else if (Socle.enAccueil) Socle.accueil(); };
   const corps = h("div.ti-corps"), nomTete = h("div.nom"), sousTete = h("div.s");
   const tete = h("div.ti-tete", {}, avatar(Socle.pseudo(), 52, 0), h("div", { style: { minWidth: 0 } }, nomTete, sousTete), h("span.ti-x", {}, icone("fermer", fermer, false, "Fermer")));
+  // toucher le haut du panneau (hors croix) ouvre ma fiche, la même que celle d'un joueur du classement, si le jeu fournit amis.ouvrir(uid) ; compte connecté seulement
+  if (Amis.options().ouvrir && Socle.Compte.email && Socle.Compte.email()) {
+    tete.style.cursor = "pointer";
+    tete.addEventListener("click", e => { if (e.target.closest(".ti-x")) return; try { Amis.options().ouvrir(FB.uid, { pseudo: Socle.pseudo() }, { fermer, rafraichir: () => {} }); } catch (err) {} });
+  }
   const majTete = () => { nomTete.textContent = capitaliser(Socle.pseudo()); tete.firstChild.replaceWith(avatar(Socle.pseudo(), 52, 0)); };
   const badge = h("span.bd.cache");
   const bProfil = h("button.ti-onglet", { onclick: () => montrer("profil") }, "Profil"), bAmis = h("button.ti-onglet", { onclick: () => montrer("amis") }, "Amis", badge);

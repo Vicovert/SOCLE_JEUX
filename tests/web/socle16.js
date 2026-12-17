@@ -88,6 +88,13 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   await B.evaluate(() => { Socle.jeu.amis = { nom: (u, p) => Socle.dom.h("span.serie-test", {}, " 🔥 " + p.pseudo.length) }; Socle.panneauProfil("amis"); });
   await attendre(B, () => document.querySelector(".ti-ami .serie-test"), "amis.nom : élément après le nom");
   assert.ok((await B.evaluate(() => document.querySelector(".ti-ami .n").textContent)).includes("🔥 3"));
+  // toucher le haut du panneau Profil/Amis (hors croix) ouvre ma fiche via amis.ouvrir(mon uid), compte connecté seulement
+  const fiche = await B.evaluate(() => { const r = {}; const e0 = Socle.Compte.email; Socle.jeu.amis = { ouvrir: (u) => { r.u = u; } };
+    Socle.Compte.email = () => ""; Socle.panneauProfil("amis"); document.querySelector(".tiroir-profil .ti-tete").click(); r.sansCompte = r.u === undefined;
+    Socle.Compte.email = () => "moi@test.fr"; Socle.panneauProfil("amis"); const t = document.querySelector(".tiroir-profil .ti-tete");
+    r.curseur = t.style.cursor; t.querySelector(".ti-x button").click(); r.croix = r.u === undefined; Socle.panneauProfil("amis"); document.querySelector(".tiroir-profil .ti-tete .nom").click(); r.ok = r.u === Socle.FB.uid;
+    Socle.Compte.email = e0; document.querySelector(".tiroir-profil")?.remove(); return r; });
+  assert.deepStrictEqual([fiche.sansCompte, fiche.curseur, fiche.croix, fiche.ok], [true, "pointer", true, true], "en-tête du panneau Profil : ouvre ma fiche");
   // options d'apparence du jeu : lettres des pastilles de thème, aperçu propre, roue des Réglages masquée sans réglagesJeu
   const ap = await A.evaluate(() => { Socle.jeu.lettresTheme = ["R", "É", "M", "O", "Y"]; Socle.jeu.apercuTheme = () => { window.APERCU = 1; }; Socle.themes();
     const l = [...document.querySelector(".carte-theme .mt").children].map(e => e.textContent).join(""), a = window.APERCU; delete Socle.jeu.apercuTheme;

@@ -2,7 +2,7 @@
    lignes avec rang, avatar, pseudo + pastilles (🔥 série, 🏆 semaines gagnées…), détail sous le pseudo, cellules ; ma ligne surlignée ; 5 lignes visibles, le reste en défilant.
    Socle.classement({ titre, icone?, colonnes: ["Sem. dernière", "Jours", …],
      precedent?: { titre, podium: ["🥇 Léa", …], moi?: "2e" },
-     lignes: [{ rang, pseudo, det?, detTon?: "ok" | "rate", moi?, badges?: [{ classe: "flamme" | "coupe", texte, titre? }],
+     lignes: [{ rang, pseudo, det?, detTon?: "ok" | "rate", moi?, ouvrir?() (toucher la ligne : fiche du joueur), badges?: [{ classe: "flamme" | "coupe", texte, titre? }],
                 cellules: [{ texte, ton?, medaille?, brut? }] }], note?, vide? }) → élément
    cellule : ton = pastille de couleur "ok" (vert) · "pas" (neutre) · "moyen" · "rate" (rouge) · "temps" (gris) · "serie" (jaune) ; brut: true = texte simple sans pastille
    (medaille : emoji avant le texte). */
@@ -13,7 +13,7 @@
     const colonnes = o.colonnes || [], lignes = o.lignes || [];
     const tete = colonnes.length ? h("div.cl-tete", {}, h("span.n", {}), ...colonnes.map((c, i) => h("span.cl-col.c" + (i + 1) + (lignes[0] && lignes[0].cellules && lignes[0].cellules[i] && lignes[0].cellules[i].brut ? ".cl-brut" : ""), {}, c))) : null;
     const cellule = (c, i) => h("span.cl-col.c" + (i + 1) + (c.brut ? ".cl-brut" : ""), {}, c.brut ? [c.medaille ? h("span.med", {}, c.medaille) : null, c.texte] : h("span.puce.p-" + (c.ton || "pas"), {}, c.texte));
-    const ligne = l => h("div.cl-l.cl-2l" + (l.rang === 1 ? ".top1" : "") + (l.moi ? ".moi" : ""), {},
+    const ligne = l => h("div.cl-l.cl-2l" + (l.rang === 1 ? ".top1" : "") + (l.moi ? ".moi" : "") + (l.ouvrir ? ".ouvrable" : ""), l.ouvrir ? { onclick: l.ouvrir } : {},
       h("span.r", {}, String(l.rang)), Socle.avatar(l.pseudo || "?", 24, (l.rang || 1) - 1),
       h("div.nm", {}, h("span.n", {}, h("span.pn", {}, Socle.capitaliser(l.pseudo || "?")), ...(l.badges || []).map(b => h("span." + b.classe, b.titre ? { title: b.titre } : {}, b.texte))),
         l.det ? h("span.det" + (l.detTon ? ".j-" + l.detTon : ""), {}, l.det) : null),

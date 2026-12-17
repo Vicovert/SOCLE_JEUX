@@ -29,6 +29,7 @@ Socle.demarrer({
   reglagesJeu: () => groupeReglages("Réglage du faux jeu", ligneReglage("reglages", "Une option", interrupteur(true, () => {}))),
   statistiques: () => {},
   multi: {
+    chat: { filtrer: t => /interdit/i.test(t) ? "Ce message n'est pas autorisé." : null },
     reglages: { manches: 3 },
     titreReglages: "Réglages du démo",
     texteLancer: v => `Lancer · ${v.manches} manches`,

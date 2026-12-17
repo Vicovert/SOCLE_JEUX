@@ -148,3 +148,24 @@ test("règles du jeu sous players/<uid> et settings (--joueur, --reglages) ; con
   assert.ok(ok(b, "H", "demo/lobbies/1234/players/H/name", "NOM"), "règles du modèle gardées");
   assert.throws(() => execFileSync("python3", [path.join(RACINE, "outils/regles_jeu.py"), "demo", "--joueur", mauvais], { stdio: "pipe" }));
 });
+
+test("chat de salon : écrit par un joueur du salon (pas un spectateur, pas un inconnu), message au format, jamais réécrit", () => {
+  const b = neuve({ demo: { lobbies: { 1234: salon("H", { players: { H: { name: "HOTE", score: 0, last_seen: SV, arrivee: SV }, A: { name: "A", score: 0, last_seen: SV, arrivee: SV } }, spectateurs: { S: { name: "S", last_seen: SV, arrivee: SV } } }) } } });
+  const M = (uid, extra = {}) => Object.assign({ uid, pseudo: "Moi", texte: "Salut", t: SV }, extra);
+  assert.ok(ok(b, "A", "demo/lobbies/1234/chat/m1", M("A")), "joueur");
+  assert.ok(ok(b, "H", "demo/lobbies/1234/chat/m2", M("H")), "hôte");
+  assert.ok(!ok(b, "S", "demo/lobbies/1234/chat/m3", M("S")), "spectateur : lecture seule");
+  assert.ok(!ok(b, "X", "demo/lobbies/1234/chat/m4", M("X")), "inconnu");
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/chat/m5", M("H")), "au nom d'un autre");
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/chat/m6", M("A", { texte: "" })), "vide");
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/chat/m7", M("A", { texte: "x".repeat(121) })), "trop long");
+  assert.ok(ok(b, "A", "demo/lobbies/1234/chat/m8", M("A", { texte: "x".repeat(120) })), "120 caractères");
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/chat/m9", M("A", { pseudo: "p".repeat(31) })), "pseudo trop long");
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/chat/m10", M("A", { t: 1 + 4000000000000 })), "heure du futur");
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/chat/m11", M("A", { x: 1 })), "champ inconnu");
+  assert.ok(!ok(b, "A", "demo/lobbies/1234/chat/m1", M("A", { texte: "autre" })), "pas de réécriture");
+  assert.ok(ok(b, "A", "demo/lobbies/1234/chat/m1", null), "un joueur peut effacer les plus vieux");
+  assert.ok(!ok(b, "S", "demo/lobbies/1234/chat/m2", null), "pas un spectateur");
+  assert.ok(b.peutLire("A", ["demo", "lobbies", "1234", "chat"]) && b.peutLire("S", ["demo", "lobbies", "1234", "chat"]), "joueurs et spectateurs lisent");
+  assert.ok(!b.peutLire("X", ["demo", "lobbies", "1234", "chat"]), "pas un inconnu");
+});
