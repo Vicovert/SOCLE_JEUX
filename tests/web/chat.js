@@ -78,7 +78,8 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
 
   // 5. seuls les 50 derniers sont gardés
   await A.evaluate(async code => { for (let i = 0; i < 52; i++) await Socle.FB.ok("PUT", `/demo/lobbies/${code}/chat/z${String(i).padStart(3, "0")}`, { uid: Socle.FB.uid, pseudo: "Lea", texte: "m" + i, t: { ".sv": "timestamp" } }); }, code);
-  await sleep(500); await A.evaluate(() => { Socle.Chat.dernierEnvoi = 0; document.querySelector(".chat-champ").value = ""; }); await A.type(".chat-champ", "dernier"); await A.keyboard.press("Enter"); await sleep(1500);
+  await A.waitForFunction(() => Object.keys(Socle.Chat.derniers || {}).length >= 55, { timeout: 5000 });   // le tour de lecture (1 s) a vu les 52 écritures : le ménage se fait sur des données à jour
+  await A.evaluate(() => { Socle.Chat.dernierEnvoi = 0; document.querySelector(".chat-champ").value = ""; }); await A.type(".chat-champ", "dernier"); await A.keyboard.press("Enter"); await sleep(1500);
   const n = Object.keys((await etat()).demo.lobbies[code].chat).length;
   assert.ok(n <= 51, "au plus 50 gardés (+ marge d'une écriture) : " + n);
 

@@ -59,7 +59,7 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
   await attendre(A, () => !document.querySelector(".invite-ok") && document.querySelector(".tiroir-inviter .btn-inviter"), "le bouton Inviter revient");
   await A.click(".tiroir-inviter .btn-inviter"); await attendre(A, () => (window.DEMO_INVITES || []).length === 2, "deuxième invitation");
   // page figée derrière le tiroir ; toucher à côté le ferme
-  assert.strictEqual(await A.evaluate(() => getComputedStyle(document.documentElement).overflow), "hidden", "page figée derrière le tiroir");
+  assert.strictEqual(await A.evaluate(() => getComputedStyle(document.body).overflow), "hidden", "page figée derrière le tiroir");
   await A.evaluate(() => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
   await attendre(A, () => document.querySelector(".tiroir-inviter").classList.contains("cache"), "tiroir fermé en touchant à côté");
   assert.notStrictEqual(await A.evaluate(() => getComputedStyle(document.documentElement).overflow), "hidden", "page libérée");
