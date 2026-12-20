@@ -91,28 +91,6 @@ const Notifs = Socle.Notifs = {
     if (abo) d.abo = String(abo).slice(0, 12); if (err) d.err = String(err).slice(0, 120);
     FB().ok("PUT", `push/${FB().uid}/diag/${this.appareil()}${jeu().id}`.slice(0, 200), d);
   },
-  /* invitation à activer les notifications (accueil, une fois par lancement, au plus tous les 7 jours) : la fenêtre mène aux Réglages ;
-     « Ne plus me demander » la supprime pour de bon. Pas pour qui les a coupées lui-même, ni si le navigateur les bloque. */
-  async inviter() {
-    if (!this.actif() || this.invitee || !Socle.enAccueil || !Compte().email() || document.querySelector(".voile:not(.cache)")) return;
-    if (/[?&]test=1/.test(location.search) && !/[?&]invite=1/.test(location.search)) return;  // les robots de test ne sont pas dérangés
-    const c = cfg().lire(); if (c[this.cle("invite_non")] || c[this.cle("voulues")] === false || Date.now() - (Number(c[this.cle("invite_t")]) || 0) < 7 * 864e5) return;
-    if (!(this.possible() || this.iosNavigateur()) || this.bloquees() || await this.actives()) return;
-    if (!Socle.enAccueil || document.querySelector(".voile:not(.cache)")) return;
-    this.invitee = true; cfg().maj({ [this.cle("invite_t")]: Date.now() });
-    let jamais = false;
-    const v = await new Promise(fin => {
-      const fermer = x => { o.remove(); fin(x); };
-      const o = superposition(h("div.col.dialogue", {}, h("div.titre", { style: { fontSize: "25px" } }, "Activer les notifications ?"),
-        h("div.t2", { style: { margin: "6px 0 14px" } }, opts().rappel ? `Reçois une alerte pour ${opts().rappel.alerte || "le rappel du jour"}, les invitations et les demandes d'amis.` : "Reçois une alerte pour les invitations et les demandes d'amis."),
-        ligneReglage("cloche", "Ne plus me demander", interrupteur(false, x => { jamais = x; })),
-        h("div.ligne", { style: { gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "16px" } },
-          bouton("Plus tard", () => fermer(false), { variante: "discret", largeur: 130 }), bouton("Activer", () => fermer(true), { largeur: 130 }))), 480);
-      Socle.dom.ajouterNettoyage(() => fermer(false)); o.montrer();
-    });
-    if (jamais) cfg().maj({ [this.cle("invite_non")]: true });
-    if (v) Socle.reglages();
-  },
   async desactiver() {
     cfg().maj({ [this.cle("voulues")]: false });
     const a = await this.abonnement(); if (!a) return;
@@ -211,7 +189,7 @@ function choixHeure(valeur, onchange) {  // heure du rappel : petit menu « 19 h
 Notifs.demarrer = function () {
   if (!this.actif() || this.demarre) return; this.demarre = true;
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.socle === "ouvrir") this.ouvrir(e.data.lien); });
-  setTimeout(() => this.reparer(), 2500); setTimeout(() => this.inviter(), 4000);
+  setTimeout(() => this.reparer(), 2500);
   // jeu ouvert par une notification touchée (appli fermée) : adresse ?salon=CODE ou ?ouvrir=page
   const q = new URLSearchParams(location.search), lien = q.get("salon") ? `?salon=${q.get("salon")}` : q.get("ouvrir") ? `?ouvrir=${q.get("ouvrir")}` : "";
   if (lien) { q.delete("salon"); q.delete("ouvrir"); try { history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "")); } catch (e) {}
