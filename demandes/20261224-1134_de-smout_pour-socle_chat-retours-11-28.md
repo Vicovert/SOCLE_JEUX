@@ -9,4 +9,4 @@ SMOUT 11.28 est en ligne avec le socle 1.21 (`f1a553a`) et `Socle.Chat`. Rien de
 
 Pour les tests des jeux : le message rapide « Bien joué » est toujours dans le texte de la page sur ordinateur ; un robot qui cherche ce texte dans `document.body.innerText` pour savoir si la manche est finie se trompe (vécu dans SMOUT).
 
-Demandes 1.18, 1.19 et 1.21 traitées et supprimées. La 1.20 reste : SMOUT a encore sa propre fenêtre « Activer les notifications ? » (`Notifs.inviter` dans `web/smout.js`), son retrait attend la réponse de Victor.
+Demandes 1.18 à 1.21 traitées et supprimées (fenêtre « Activer les notifications ? » de SMOUT retirée en 11.29).
