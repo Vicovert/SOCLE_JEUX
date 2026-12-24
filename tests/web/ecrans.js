@@ -36,6 +36,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluate(() => { let n = 0; Socle.jeu.entrees[0].sousTitre = () => "Affichage " + (++n); Socle.accueil(); Socle.accueil(); });
   assert.strictEqual(await p.evaluate(() => document.querySelector(".carte-menu .s").textContent), "Affichage 2", "sousTitre fonction : recalculé");
 
+  // écrans du socle reconnaissables par le jeu (data-ecran) : il peut y ramener le joueur après un rechargement ; l'accueil n'en a pas
+  assert.deepStrictEqual(await p.evaluate(() => { const nom = () => document.querySelector("#app > .page").dataset.ecran || null, l = []; Socle.themes(); l.push(nom()); Socle.reglages(); l.push(nom()); Socle.accueil(); l.push(nom()); return l; }), ["themes", "reglages", null]);
+
   // thèmes : choisir un autre thème, l'appliquer, recharger : il est conservé
   await p.click('[aria-label="Thèmes"]'); await sleep(200);
   const cartes = await p.$$(".carte-theme"); assert.ok(cartes.length >= 40, "40 thèmes listés");

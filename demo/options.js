@@ -1,5 +1,6 @@
 /* Faux jeu des options du socle 1.5 (sert aux tests) : ?mode=brancher (sans écrans), ?mode=sans-retour (demarrer({ retour: false })),
-   sinon demarrer normal. Options du jeu : amis { statut, actions, ouvrir, sections, notifications, bandeau, profil }, synchroCles,
+   ?mode=reunir (sans fusionner ni synchroCles : réunion automatique de deux appareils, avec des statistiques opt_stats), ?mode=fusionner (réunion du
+   socle, reunir: true, complétée par fusionner(), sans synchroCles : comme RÉMOMY), sinon demarrer normal. Options du jeu : amis { statut, actions, ouvrir, sections, notifications, bandeau, profil }, synchroCles,
    fusionner, reprise. L'état à observer est dans window.OPT. */
 const { h } = Socle.dom;
 const q = new URLSearchParams(location.search);
@@ -27,5 +28,10 @@ const JEU = {
   },
 };
 const mode = q.get("mode");
+if (mode === "reunir") { delete JEU.synchroCles; delete JEU.fusionner; delete JEU.reprise; JEU.synchro = ["opt_stats"]; }
+if (mode === "fusionner") {   // le jour le plus récent des deux appareils l'emporte, le reste est réuni par le socle
+  delete JEU.synchroCles; delete JEU.reprise; JEU.reunir = true;
+  JEU.fusionner = (local, compte, infos) => { const o = infos.defaut(); if (!infos.autreJoueur) o.jour = [local.jour || "", compte.jour || ""].sort().pop() || null; return o; };
+}
 if (mode === "brancher") Socle.brancher(JEU);
 else Socle.demarrer(mode === "sans-retour" ? Object.assign({ retour: false }, JEU) : JEU);

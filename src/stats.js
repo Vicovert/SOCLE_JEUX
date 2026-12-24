@@ -2,6 +2,7 @@
    la clé se synchronise avec le compte si le jeu la déclare dans demarrer({ synchro: [cle] })) et page « Statistiques » commune
    (liste de groupes, une ligne par statistique : icône, intitulé, valeur à droite ; dernières parties). Chaque jeu calcule ses chiffres.
    Socle.Stats.lire(cle) → { parties } · enregistrer(cle, partie, { max, id }) (id : une partie déjà vue, même id, n'est pas comptée deux fois)
+   Deux appareils du même compte : leurs parties sont réunies (reunirParties), aucune n'est perdue.
    Socle.Stats.page({ titre?, retour?, nomRetour?, groupes: [{ titre, lignes: [{ icone?, nom, valeur, desc? }] }],
                       graphique?: { titre, points: [{ t: date en ms, v: valeur }], plage?: "30 j", unite?, format?, vide? }   (courbe sur toutes les parties, jours glissants 1 j / 7 j / 30 j / 90 j / 1 an / Tout),
                       historique?: { titre, lignes: [{ nom, desc?, valeur, onclick? }], vide? } }) */
@@ -19,6 +20,13 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
     s.parties.unshift(partie); s.parties = s.parties.slice(0, o.max || MAX);
     try { localStorage.setItem(cle, JSON.stringify(s)); } catch (e) {}
     return true;
+  }
+  // parties de deux appareils du même compte : toutes gardées, une seule fois chacune (même id, ou même contenu), les plus récentes d'abord
+  function reunirParties(a, b, max = MAX) {
+    a = Array.isArray(a) ? a : []; b = Array.isArray(b) ? b : [];
+    const vues = new Map(); for (const p of [...a, ...b]) { if (!p || typeof p !== "object") continue; const c = p.id != null ? "id:" + p.id : Socle.Synchro.empreinte(p); if (!vues.has(c)) vues.set(c, p); }
+    const quand = p => new Date(p.date).getTime() || 0;
+    return [...vues.values()].sort((x, y) => quand(y) - quand(x)).slice(0, Math.max(max, a.length, b.length));
   }
   /* courbe d'évolution « boursière » : toutes les parties (points { t: date en ms, v: valeur }), plage affichée au choix.
      regrouper(points, plage, maintenant = Date.now()) → les points de la plage, une partie = un point (jamais de moyenne par jour ni par semaine). */
@@ -73,6 +81,6 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
     ecran(entete("", o.retour || Socle.accueil, null, o.nomRetour || "Accueil"), h("div.rg.page-stats", {}, h("div.rg-titre", {}, o.titre || "Statistiques"), ...blocs,
       ...(o.graphique ? [h("div.rg-gt", {}, o.graphique.titre), graphique(o.graphique)] : []), ...hist));
   }
-  Socle.Stats = { lire, enregistrer, page, nombre, regrouper };
+  Socle.Stats = { lire, enregistrer, page, nombre, regrouper, reunirParties };
 })();
 if (typeof module !== "undefined") module.exports = Socle.Stats;

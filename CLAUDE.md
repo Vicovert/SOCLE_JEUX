@@ -27,6 +27,22 @@ Dépôt : Vicovert/SOCLE_JEUX. Les règles de travail détaillées sont celles d
   à la place de « Retirer » (élément avec la classe `remplace-retirer`) ; `Socle.pucePseudo(retour)` (puce pseudo de l'écran Multijoueur) ;
   options d'apparence du jeu : `slogan`, `lettresTheme` (5 lettres sur les pastilles de thème), `apercuTheme(ctx, palette, l, h)` (aperçu de thème
   propre au jeu) ; Socle 1.8 : `amis.nom(uid, profil, ctx)` (élément après le nom, lignes d'amis et de demandes). la roue « Réglages » de l'accueil n'apparaît que si le jeu fournit `reglagesJeu`.
+- Socle 1.21 (passe de bugs) :
+  - **une panne n'est pas une réponse** : `FB.req` renvoie `{ ok, statut, data }` (`statut` 0 : pas de réponse) ; `FB.refuse(r)` = vrai refus des
+    règles. Ne jamais conclure « absent » d'un `FB.get` qui renvoie `null` (il vaut aussi `null` en cas de coupure) ;
+  - synchronisation (`synchro.js`, `Socle.Synchro`) : le compte et l'appareil sont réunis **champ par champ** (seul ce qui a changé depuis la dernière
+    synchronisation l'emporte ; listes `parties` réunies). C'est automatique sans `fusionner` ; avec `fusionner`, le jeu le demande par `reunir: true`
+    et reçoit `fusionner(local, compte, infos)`, `infos = { autreJoueur, change(champ), defaut() }` ; `Socle.Compte.actualiser()` relit le compte
+    seulement s'il a changé ;
+  - `Amis.accepter/refuser/retirer` renvoient `null` ou un message d'erreur ; `Amis.charger()` renvoie `false` sans réseau (la liste connue reste) ;
+  - écrans : `Socle.rafraichirAccueil()` (accueil redessiné sans fermer une fenêtre ouverte), `element.fermer` (fermeture par le retour du téléphone ;
+    sinon bouton « Fermer » ; vaut aussi pour les `.tiroir` propres à un jeu),
+    `Socle.dom.remplacer(e, ...enfants)` (redessine seulement si ça change), `bouton` ignore les appuis tant que son action n'est pas finie ;
+    les pages Réglages et Thèmes portent `data-ecran` (`reglages`, `themes`) : le jeu peut y ramener le joueur après un rechargement ;
+  - salons : `Socle.Salons.joueurs` (joueurs du salon à l'ouverture de la partie), `Socle.Salons.envoyer(méthode, chemin, valeur)` (comme `ecrire`, avec la
+    réponse entière : heures du serveur comprises), `multi.lancer(valeurs, joueurs, fiches)` (`fiches` : `{ uid: { name… } }`). Dans l'écran de la partie, comparer
+    `settings.debut` à celui de la partie affichée : différent = l'hôte en a relancé une autre pendant une mise en veille (retour par `Socle.Salons.salon()`).
+  Tests : `tests/web/synchro.js`, `reseau.js`, `fenetres.js`.
 - Stockage local : `socle_config` (communs) et `<jeu>_config`. Jamais de clé `smout_*`.
 - Base Firebase partagée : le socle ne possède que `/socle` (ses règles) ; jamais `/lobbies`, `/v5`, `/v7`, `/smout`
   (SMOUT : ses données sont sous `/smout` depuis SMOUT 11.6, `/v7` est son archive en lecture seule, lue pour la reprise
@@ -34,8 +50,8 @@ Dépôt : Vicovert/SOCLE_JEUX. Les règles de travail détaillées sont celles d
 
 ## Structure
 - `src/` : `couleurs.js` (palettes, lisibilité), `themes.js` (**généré** : `outils/importer_themes_smout.py`),
-  `config.js` (stockage, thème), `dom.js` (composants), `ecrans.js` (accueil, réglages, thèmes), `compte.js` et `profil.js`
-  (compte, pseudo, amis), `salons.js` (multijoueur), `socle.css`.
+  `config.js` (stockage, thème), `dom.js` (composants), `ecrans.js` (accueil, réglages, thèmes), `synchro.js` (réunion de deux
+  appareils), `compte.js` et `profil.js` (compte, pseudo, amis), `salons.js` (multijoueur), `socle.css`.
 - `polices/` : polices (licences OFL). `demo/` : faux jeu et démo des composants (servent aux tests).
 - `outils/construire.py <dossier>` : assemble `socle.js`, `socle.css`, `polices/`, `VERSION`.
 - `VERSION` : version du socle. Chaque jeu fixe le **commit** du socle qu'il utilise (`socle.lock` dans le jeu) et

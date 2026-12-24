@@ -27,6 +27,7 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
   Socle.themePerso = nom => Object.assign({}, Socle.THEMES[Socle.THEME_DEFAUT], (Socle.config.lire().custom_themes || {})[nom], { type: "PERSO" });
   Socle.chargerTheme = () => {
     const c = Socle.config.lire();
+    for (const n of Object.keys(Socle.THEMES)) if (Socle.THEMES[n].type === "PERSO") delete Socle.THEMES[n];   // supprimé sur un autre appareil : il ne doit pas revenir par celui-ci
     for (let n of Object.keys(c.custom_themes || {})) {
       const nom = Socle.THEMES[n] && Socle.THEMES[n].type !== "PERSO" ? n + " PERSO" : n;
       Socle.THEMES[nom] = Socle.themePerso(n);

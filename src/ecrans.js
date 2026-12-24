@@ -18,12 +18,22 @@ Socle.brancher = jeu => {
   if (Socle.Notifs) Socle.Notifs.demarrer();
 };
 Socle.demarrer = jeu => {
+  Socle.ecransDuSocle = true;
   if (jeu.retour !== false) installerRetour();   // demarrer({ retour: false }) : le jeu gère lui-même le bouton retour
   Socle.jeu = jeu; Socle.choisirJeu(jeu.id); Socle.chargerTheme(); Socle.accueil();
   if (Socle.Compte) { Socle.Compte.demarrer(); Socle.Amis.demarrer(); if (Socle.Compte.email()) Socle.FB.jeton().then(t => t && Socle.FB.synchro()); }
   if (Socle.Notifs) Socle.Notifs.demarrer();
 };
+/* accueil redessiné sans action du joueur (avancement reçu d'un autre appareil, minuit…) : jamais sous une fenêtre ouverte, elle serait fermée :
+   on attend qu'elle se ferme. On reste à la même hauteur de page. */
+let attenteAccueil = 0;
+Socle.rafraichirAccueil = () => {
+  clearTimeout(attenteAccueil); if (!Socle.enAccueil) return;
+  if (document.querySelector(".voile:not(.cache)")) { attenteAccueil = setTimeout(Socle.rafraichirAccueil, 400); return; }
+  const y = window.scrollY; Socle.accueil(); if (y) requestAnimationFrame(() => window.scrollTo(0, y));
+};
 Socle.accueil = function accueil() {
+  clearTimeout(attenteAccueil);
   const j = Socle.jeu;
   const carte = e => { const sous = typeof e.sousTitre === "function" ? e.sousTitre() : e.sousTitre;   // sousTitre : texte, ou fonction recalculée à chaque affichage
     return h("button.carte-menu" + (e.classe || ""), { onclick: e.action }, h("div", {}, h("div.t", {}, e.titre), sous ? h("div.s", {}, sous) : null), h("span.chevron", { html: svg("chevron", 22) })); };
@@ -46,7 +56,7 @@ Socle.nommerEcran(Socle.accueil, "Accueil");
 /* ---- Réglages : notifications (si le jeu les active), puis ceux du jeu (le thème se choisit avec la palette de l'accueil) */
 Socle.reglages = function reglages() {
   const page = h("div.rg.page-reglages", {}, h("div.rg-titre", {}, "Réglages"));
-  ecran(entete("", Socle.accueil), page);
+  ecran(entete("", Socle.accueil), page).dataset.ecran = "reglages";   // data-ecran : page à retrouver après un rechargement (au jeu de le faire)
   if (Socle.Notifs && Socle.Notifs.actif()) page.append(...[].concat(Socle.Notifs.section()));
   const extra = Socle.jeu.reglagesJeu && Socle.jeu.reglagesJeu();
   if (extra) page.append(...[].concat(extra));
@@ -114,7 +124,7 @@ Socle.themes = function themes(choix) {
   ecran(entete("", Socle.accueil), h("div", { style: { padding: "0 4vw 30px" } },
     h("div.titre", { style: { fontSize: "46px", margin: "0 0 22px" } }, "Thèmes"),
     h("div.ligne.themes-corps", {},
-      h("div.panneau.centre.theme-apercu", {}, h("div.caps", {}, `Aperçu · ${nomTheme(choix)}`), cv, btn), liste)));
+      h("div.panneau.centre.theme-apercu", {}, h("div.caps", {}, `Aperçu · ${nomTheme(choix)}`), cv, btn), liste))).dataset.ecran = "themes";
   if (yAvant) window.scrollTo(0, yAvant);
 }
 function supprimerTheme(n) {
@@ -183,10 +193,12 @@ function installerRetour() {
   addEventListener("keydown", armer, { once: true, capture: true });
   addEventListener("popstate", () => {
     if (history.state && history.state.socle === 1) return;  // avance : rien à faire
-    const ouvert = [...document.querySelectorAll(".voile:not(.cache)")].pop();
+    // ce qui est ouvert par-dessus l'écran se ferme d'abord : fenêtre, tiroir (ceux des jeux aussi), chat du téléphone ; avec sa propre fermeture : element.fermer, ou son bouton
+    const ouvert = [...document.querySelectorAll(".voile:not(.cache), .tiroir:not(.cache)")].pop(), chat = Socle.Chat && Socle.Chat.ouvert && !Socle.Chat.pc();
     if (Socle.enAccueil && !ouvert) { history.back(); return; }  // sur l'accueil : le retour quitte vraiment la page
     armer();
-    if (ouvert) { const d = ouvert.querySelector(".dlg-non") || ouvert.querySelector(".dlg-oui"); if (d) d.click(); else ouvert.classList.add("cache"); return; }
+    if (ouvert) { const d = ouvert.querySelector(".dlg-non") || ouvert.querySelector(".dlg-oui") || ouvert.querySelector('button[aria-label="Fermer"]'); if (ouvert.fermer) ouvert.fermer(); else if (d) d.click(); else ouvert.classList.add("cache"); return; }
+    if (chat) { Socle.Chat.basculer(false); return; }
     const b = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]');
     const suite = () => { if (b) b.click(); else Socle.accueil(); };
     if (Socle.enJeu && Socle.quitterJeu) { Socle.quitterJeu(); return; }  // le jeu demande lui-même la confirmation
