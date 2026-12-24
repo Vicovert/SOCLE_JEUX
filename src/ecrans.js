@@ -56,7 +56,7 @@ Socle.nommerEcran(Socle.accueil, "Accueil");
 /* ---- Réglages : notifications (si le jeu les active), puis ceux du jeu (le thème se choisit avec la palette de l'accueil) */
 Socle.reglages = function reglages() {
   const page = h("div.rg.page-reglages", {}, h("div.rg-titre", {}, "Réglages"));
-  ecran(entete("", Socle.accueil), page);
+  ecran(entete("", Socle.accueil), page).dataset.ecran = "reglages";   // data-ecran : page à retrouver après un rechargement (au jeu de le faire)
   if (Socle.Notifs && Socle.Notifs.actif()) page.append(...[].concat(Socle.Notifs.section()));
   const extra = Socle.jeu.reglagesJeu && Socle.jeu.reglagesJeu();
   if (extra) page.append(...[].concat(extra));
@@ -124,7 +124,7 @@ Socle.themes = function themes(choix) {
   ecran(entete("", Socle.accueil), h("div", { style: { padding: "0 4vw 30px" } },
     h("div.titre", { style: { fontSize: "46px", margin: "0 0 22px" } }, "Thèmes"),
     h("div.ligne.themes-corps", {},
-      h("div.panneau.centre.theme-apercu", {}, h("div.caps", {}, `Aperçu · ${nomTheme(choix)}`), cv, btn), liste)));
+      h("div.panneau.centre.theme-apercu", {}, h("div.caps", {}, `Aperçu · ${nomTheme(choix)}`), cv, btn), liste))).dataset.ecran = "themes";
   if (yAvant) window.scrollTo(0, yAvant);
 }
 function supprimerTheme(n) {

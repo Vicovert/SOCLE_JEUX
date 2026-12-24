@@ -151,7 +151,9 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
     const t = p => p.evaluate(() => Socle.config.lire().partie_en_cours.t), t0 = await t(A); await sleep(6500); assert.strictEqual(await t(A), t0, "rien de neuf : pas réécrit"); assert.strictEqual(await A.evaluate(() => Socle.config.lire().partie_en_cours.code), code);
     await A.evaluate(() => { Socle.Salons.score = 3; Socle.Salons.memoriser(); }); assert.strictEqual(await A.evaluate(() => Socle.config.lire().partie_en_cours.score), 3, "nouveau score : mémorisé"); await A.evaluate(() => { Socle.Salons.score = 0; });
     for (const p of [A, B]) await p.evaluate(() => { const f = Socle.jeu.multi.partie; Socle.jeu.multi.partie = () => { window.VUS = Object.values(Socle.Salons.joueurs).map(j => j.name).sort(); return f(); }; });
-    await lancer(A, B); for (const p of [A, B]) assert.deepStrictEqual(await p.evaluate(() => window.VUS), ["NINA", "OTTO"], "joueurs connus dès l'ouverture de la partie");
+    await A.evaluate(() => { const f = Socle.jeu.multi.lancer; Socle.jeu.multi.lancer = (v, joueurs, fiches) => { window.FICHES = joueurs.map(u => fiches[u].name); return f(v, joueurs, fiches); }; });
+    await lancer(A, B); assert.deepStrictEqual(await A.evaluate(() => window.FICHES), ["NINA", "OTTO"], "lancer reçoit les fiches des joueurs");
+    for (const p of [A, B]) assert.deepStrictEqual(await p.evaluate(() => window.VUS), ["NINA", "OTTO"], "joueurs connus dès l'ouverture de la partie");
     const r = await A.evaluate(async () => { const x = await Socle.Salons.envoyer("PATCH", "", { maj: { ".sv": "timestamp" } }); return [x.ok, x.statut, typeof x.data.maj]; }); assert.deepStrictEqual(r, [true, 200, "number"], "réponse entière : heure du serveur");
     assert.strictEqual(await A.evaluate(() => Socle.Salons.ecrire("PATCH", "", { maj: { ".sv": "timestamp" } })), true, "ecrire : vrai ou faux");
   });
