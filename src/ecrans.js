@@ -193,11 +193,11 @@ function installerRetour() {
   addEventListener("keydown", armer, { once: true, capture: true });
   addEventListener("popstate", () => {
     if (history.state && history.state.socle === 1) return;  // avance : rien à faire
-    // ce qui est ouvert par-dessus l'écran se ferme d'abord : fenêtre, tiroir (avec sa propre fermeture s'il en a une : element.fermer), chat du téléphone
-    const ouvert = [...document.querySelectorAll(".voile:not(.cache), .tiroir-inviter:not(.cache)")].pop(), chat = Socle.Chat && Socle.Chat.ouvert && !Socle.Chat.pc();
+    // ce qui est ouvert par-dessus l'écran se ferme d'abord : fenêtre, tiroir (ceux des jeux aussi), chat du téléphone ; avec sa propre fermeture : element.fermer, ou son bouton
+    const ouvert = [...document.querySelectorAll(".voile:not(.cache), .tiroir:not(.cache)")].pop(), chat = Socle.Chat && Socle.Chat.ouvert && !Socle.Chat.pc();
     if (Socle.enAccueil && !ouvert) { history.back(); return; }  // sur l'accueil : le retour quitte vraiment la page
     armer();
-    if (ouvert) { const d = ouvert.querySelector(".dlg-non") || ouvert.querySelector(".dlg-oui"); if (ouvert.fermer) ouvert.fermer(); else if (d) d.click(); else ouvert.classList.add("cache"); return; }
+    if (ouvert) { const d = ouvert.querySelector(".dlg-non") || ouvert.querySelector(".dlg-oui") || ouvert.querySelector('button[aria-label="Fermer"]'); if (ouvert.fermer) ouvert.fermer(); else if (d) d.click(); else ouvert.classList.add("cache"); return; }
     if (chat) { Socle.Chat.basculer(false); return; }
     const b = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]');
     const suite = () => { if (b) b.click(); else Socle.accueil(); };

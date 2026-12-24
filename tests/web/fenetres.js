@@ -42,6 +42,9 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
     await salonDe(A);
     await A.evaluate(() => document.querySelector(".btn-inviter-amis").click()); await attendre(A, () => document.querySelector(".tiroir-inviter:not(.cache)"), "tiroir Inviter ouvert"); await retour(A);
     assert.deepStrictEqual(await A.evaluate(() => [!!Socle.Salons.lobby, !!document.querySelector(".tiroir-inviter:not(.cache)")]), [true, false], "tiroir Inviter fermé, sans quitter le salon");
+    // panneau de côté d'un jeu (demandes de SMOUT, par exemple) : fermé par son propre bouton « Fermer », pour que le jeu fasse son ménage
+    await A.evaluate(() => { window.menage = 0; const t = Socle.dom.h("div.tiroir", {}, Socle.dom.icone("fermer", () => { menage++; t.classList.add("cache"); }, false, "Fermer")); document.body.append(t); }); await retour(A);
+    assert.deepStrictEqual(await A.evaluate(() => [!!Socle.Salons.lobby, menage, document.querySelectorAll(".tiroir:not(.cache)").length]), [true, 1, 0], "panneau d'un jeu fermé par son bouton, sans quitter le salon");
     await attendre(A, () => !!document.querySelector(".chat-bouton"), "bouton du chat"); await A.evaluate(() => Socle.Chat.basculer(true)); await sleep(200); await retour(A);
     assert.deepStrictEqual(await A.evaluate(() => [!!Socle.Salons.lobby, Socle.Chat.ouvert]), [true, false], "chat fermé, sans quitter le salon");
     await retour(A); await attendre(A, () => !Socle.Salons.lobby, "rien d'ouvert : le retour quitte le salon");

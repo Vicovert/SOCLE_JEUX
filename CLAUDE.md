@@ -35,7 +35,8 @@ Dépôt : Vicovert/SOCLE_JEUX. Les règles de travail détaillées sont celles d
     et reçoit `fusionner(local, compte, infos)`, `infos = { autreJoueur, change(champ), defaut() }` ; `Socle.Compte.actualiser()` relit le compte
     seulement s'il a changé ;
   - `Amis.accepter/refuser/retirer` renvoient `null` ou un message d'erreur ; `Amis.charger()` renvoie `false` sans réseau (la liste connue reste) ;
-  - écrans : `Socle.rafraichirAccueil()` (accueil redessiné sans fermer une fenêtre ouverte), `element.fermer` (fermeture par le retour du téléphone),
+  - écrans : `Socle.rafraichirAccueil()` (accueil redessiné sans fermer une fenêtre ouverte), `element.fermer` (fermeture par le retour du téléphone ;
+    sinon bouton « Fermer » ; vaut aussi pour les `.tiroir` propres à un jeu),
     `Socle.dom.remplacer(e, ...enfants)` (redessine seulement si ça change), `bouton` ignore les appuis tant que son action n'est pas finie ;
     les pages Réglages et Thèmes portent `data-ecran` (`reglages`, `themes`) : le jeu peut y ramener le joueur après un rechargement ;
   - salons : `Socle.Salons.joueurs` (joueurs du salon à l'ouverture de la partie), `Socle.Salons.envoyer(méthode, chemin, valeur)` (comme `ecrire`, avec la
