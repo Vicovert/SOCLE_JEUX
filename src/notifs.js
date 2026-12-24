@@ -9,7 +9,7 @@
 "use strict";
 var Socle = globalThis.Socle = globalThis.Socle || {};
 (function () {
-const { h, bouton, superposition, informer, interrupteur, ligneReglage, groupeReglages, svg } = Socle.dom;
+const { h, bouton, informer, interrupteur, ligneReglage, groupeReglages, svg } = Socle.dom;
 const SV = { ".sv": "timestamp" }, PAS_DE_RESEAU = "Connexion au serveur impossible. Vérifie ta connexion internet.";
 const FB = () => Socle.FB, Compte = () => Socle.Compte;
 const cfg = () => Socle.configJeu("socle_notifs");   // réglages de l'appareil, communs aux jeux du même site (même localStorage)
@@ -96,12 +96,18 @@ const Notifs = Socle.Notifs = {
     const a = await this.abonnement(); if (!a) return;
     await FB().ok("DELETE", `push/${FB().uid}/abos/${this.id(a.endpoint)}`); try { await a.unsubscribe(); } catch (e) {}
   },
+  // déconnexion : ce compte ne prévient plus cet appareil, pour aucun jeu du site (à la connexion suivante, reparer() réabonne)
+  async oublier() {
+    const uid = FB().uid, c = cfg().lire(); this.repare = false;
+    if (uid) await Promise.all(Object.keys(c).filter(k => k.startsWith("abo_") && c[k]).map(k => FB().ok("DELETE", `push/${uid}/abos/${c[k]}`)));
+  },
   prefsDefaut() { const p = Object.assign({}, PREFS); if (opts().rappel) p[this.cle("rappel")] = opts().rappel.defaut !== false; return p; },
   async lirePrefs() { return Object.assign(this.prefsDefaut(), Compte().email() ? await FB().get(`push/${FB().uid}/prefs`) || {} : {}); },
-  enregistrerPrefs(p) {
+  enregistrerPrefs(p) {   // p : seulement les préférences changées
     let fuseau = "Europe/Paris"; try { fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || fuseau; } catch (e) {}
     const d = {}; for (const [k, v] of Object.entries(p)) if (typeof v === "boolean" && /^[a-z0-9_]{2,30}$/.test(k)) d[k] = v;
-    return FB().ok("PATCH", `push/${FB().uid}/prefs`, Object.assign(d, { heure: p.heure, fuseau: fuseau.slice(0, 60) }));  // PATCH : les préférences des autres jeux restent
+    if (Number.isInteger(p.heure)) d.heure = p.heure;
+    return FB().ok("PATCH", `push/${FB().uid}/prefs`, Object.assign(d, { fuseau: fuseau.slice(0, 60) }));  // PATCH : les préférences des autres jeux restent
   },
   // l'expéditeur prévient le serveur (sans attendre : le jeu continue même s'il ne répond pas)
   async envoyer(type, cible, code) {
@@ -164,18 +170,20 @@ const Notifs = Socle.Notifs = {
       })), ...(on ? [ligneTest()] : []));
     };
     dessinerAppareil();
-    // les choix s'affichent aussitôt (valeurs par défaut) puis se mettent à jour quand la base répond
-    let touche = false;
+    // les choix s'affichent aussitôt (valeurs par défaut) puis se mettent à jour quand la base répond ; seul ce que le joueur touche est
+    // enregistré (envoyer aussi le reste remettrait les valeurs par défaut par-dessus ses vrais choix, si la base n'a pas encore répondu)
+    const change = {}; let attente = null, vues = "";
+    const sauver = (k, v) => { change[k] = v; clearTimeout(attente); attente = setTimeout(async () => { if (!(await this.enregistrerPrefs(change))) informer(PAS_DE_RESEAU, "Notifications"); }, 300); };
     const types = [["ami", "Demandes d'ami", "amis"], ["invitation", "Invitations à une partie", "enveloppe"], ["accepte", "Ami accepté", "ami_ok"]];
     if (opts().rappel) types.push([this.cle("rappel"), opts().rappel.nom || "Rappel du jour", "calendrier"]);
     const dessinerPrefs = p => {
-      p.heure = Math.max(8, Math.min(22, Math.round(Number(p.heure) || 19)));
-      let attente = null; const sauver = () => { touche = true; clearTimeout(attente); attente = setTimeout(() => this.enregistrerPrefs(p), 300); };
-      prevenir.replaceChildren(...types.map(([k, t, ic]) => ligneReglage(ic, t, interrupteur(p[k] !== false, v => { p[k] = v; sauver(); }))),
-        ...(opts().rappel ? [ligneReglage("horloge", "Heure du rappel", choixHeure(p.heure, v => { p.heure = v; sauver(); }))] : []));
+      Object.assign(p, change); p.heure = Math.max(8, Math.min(22, Math.round(Number(p.heure) || 19)));
+      const neuves = JSON.stringify([types.map(([k]) => p[k] !== false), p.heure]); if (neuves === vues) return; vues = neuves;   // rien de neuf : les boutons restent en place
+      prevenir.replaceChildren(...types.map(([k, t, ic]) => ligneReglage(ic, t, interrupteur(p[k] !== false, v => sauver(k, v)))),
+        ...(opts().rappel ? [ligneReglage("horloge", "Heure du rappel", choixHeure(p.heure, v => sauver("heure", v)))] : []));
     };
     dessinerPrefs(this.prefsDefaut());
-    this.lirePrefs().then(p => { if (!touche && document.body.contains(prevenir)) dessinerPrefs(p); }).catch(() => {});
+    this.lirePrefs().then(p => { if (document.body.contains(prevenir)) dessinerPrefs(p); }).catch(() => {});
     return page;
   },
 };
@@ -185,7 +193,7 @@ function choixHeure(valeur, onchange) {  // heure du rappel : petit menu « 19 h
   s.value = String(valeur); return h("label.rg-heure", {}, s, h("span", { html: svg("chevron", 14) }));
 }
 
-// démarrage (appelé par Socle.demarrer / Socle.brancher) : abonnement réparé, invitation à les activer, notification touchée
+// démarrage (appelé par Socle.demarrer / Socle.brancher) : abonnement réparé, notification touchée
 Notifs.demarrer = function () {
   if (!this.actif() || this.demarre) return; this.demarre = true;
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.socle === "ouvrir") this.ouvrir(e.data.lien); });
@@ -199,7 +207,7 @@ Notifs.demarrer = function () {
   const A = Socle.Amis; if (A && !A.avecNotifs) {
     A.avecNotifs = true; const demander = A.demander, accepter = A.accepter;
     A.demander = async function (uid) { const r = await demander.call(this, uid); if (r === null) Notifs.envoyer("ami", uid); return r; };
-    A.accepter = async function (de) { await accepter.call(this, de); Notifs.envoyer("accepte", de); };
+    A.accepter = async function (de) { const e = await accepter.call(this, de); if (!e) Notifs.envoyer("accepte", de); return e; };
   }
 };
 })();

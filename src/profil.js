@@ -4,7 +4,7 @@
 "use strict";
 var Socle = globalThis.Socle = globalThis.Socle || {};
 (function () {
-const { h, svg, icone, bouton, superposition, confirmer, ajouterNettoyage } = Socle.dom;
+const { h, svg, icone, bouton, superposition, confirmer, ajouterNettoyage, remplacer } = Socle.dom;
 const { Compte, Amis, Pseudos, FB } = Socle;
 const capitaliser = s => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s;
 const COULEURS_AVATAR = ["#F5B83D", "#8FB3FF", "#7ED6A8", "#F2A1C5", "#C4A7FF", "#FFB38A"];
@@ -83,6 +83,7 @@ function panneauProfil(onglet = "amis", apres = null) {
   const badge = h("span.bd.cache");
   const bProfil = h("button.ti-onglet", { onclick: () => montrer("profil") }, "Profil"), bAmis = h("button.ti-onglet", { onclick: () => montrer("amis") }, "Amis", badge);
   const v = h("div.voile.tiroir-profil", { onclick: e => { if (e.target === v) fermer(); } }, h("div.ti", {}, tete, h("div.ti-onglets", {}, bAmis, bProfil), corps));
+  v.fermer = fermer;   // retour du téléphone
   document.body.append(v); ajouterNettoyage(() => { ouvert = false; v.remove(); clearInterval(minuteur); arreter(); });
   nomTete.textContent = capitaliser(Socle.pseudo());
   if (Compte.email() && FB.uid) FB.get(`profils/${FB.uid}`).then(pr => { const c = pr && pr.cree; if (c && ouvert) sousTete.textContent = "Joueur depuis " + new Date(c).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); }).catch(() => {});
@@ -111,7 +112,7 @@ function panneauProfil(onglet = "amis", apres = null) {
     const compte = em
       ? [h("div.ligne", { style: { gap: "10px", alignItems: "center" } }, h("div", { style: { fontSize: "14px", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" } }, `Connecté : ${em}`),
           h("button.btn-deconnexion", { title: "Se déconnecter", "aria-label": "Se déconnecter", html: svg("deconnexion", 22),
-            onclick: async () => { if (await confirmer("Se déconnecter ?", "Tu quittes le compte sur cet appareil. Ton avancement reste enregistré sur le compte.", "Se déconnecter")) { Compte.deconnecter(); majTete(); montrer("profil"); } } }))]
+            onclick: async () => { if (await confirmer("Se déconnecter ?", "Tu quittes le compte sur cet appareil. Ton avancement reste enregistré sur le compte.", "Se déconnecter")) { await Compte.deconnecter(); if (ouvert) { majTete(); montrer("profil"); } } } }))]
       : [s.compte_expire ? h("div.gras", { style: { color: "var(--danger)", fontSize: "14px" } }, "Ta session a expiré : reconnecte-toi.") : null,
          h("div.t2", { style: { fontSize: "12.5px" } }, "Crée un compte pour retrouver ton avancement sur tous tes appareils, et pour avoir des amis. C'est le même compte dans tous les jeux."),
          bouton("Se connecter ou créer un compte", () => { fermer(); ouvrirCompte(apres || Socle.accueil); }, { variante: "secondaire", largeur: 290, hauteur: 42 })];
@@ -135,17 +136,19 @@ function panneauProfil(onglet = "amis", apres = null) {
       const av = avatar(n, 34, i, ouvrir), nom = h("div", { style: { minWidth: 0, cursor: ouvrir ? "pointer" : null }, onclick: ouvrir }, h("div.n", {}, capitaliser(n), apres || null), h("div.st", {}, h("span.pt." + cls), st));
       return h("div.ti-ami" + (ouvrir ? ".ouvrable" : ""), {}, av, nom, h("div.act", {}, ...[].concat(act || [])));
     };
+    const agir = async action => { const e = await action; msg.style.color = "var(--danger)"; msg.textContent = typeof e === "string" ? e : ""; dessiner(); };   // accepter, refuser, retirer
     async function dessiner() {
       if (!Amis.code) await Amis.assurerProfil(); lblCode.textContent = Amis.code || "······";
-      await Amis.charger(); await Amis.relever();
+      const lus = await Amis.charger(); await Amis.relever();
       if (!ouvert || dessinerAmis !== dessiner) return;
-      if (ja().sections) { let x = []; try { x = [].concat(ja().sections(ctx()) || []).filter(Boolean); } catch (e) {} zoneJeu.replaceChildren(...x); }
+      if (!lus && !Object.keys(Amis.liste).length) return remplacer(zoneAmis, h("div.ti-sect", {}, "Mes amis"), h("div.t2", { style: { fontSize: "13px" } }, Compte.PAS_DE_RESEAU));   // jamais lus : on ne dit pas « pas encore d'amis »
+      if (ja().sections) { let x = []; try { x = [].concat(ja().sections(ctx()) || []).filter(Boolean); } catch (e) {} remplacer(zoneJeu, ...x); }
       const dem = Object.entries(Amis.demandes);
-      zoneDem.replaceChildren(...(dem.length ? [h("div.ti-sect", {}, `Demandes reçues (${dem.length})`), ...dem.map(([u, x], i) => ligne(x.pseudo || "?", i + 2, "veut être ton ami", "off",
-        [bouton("Accepter", async () => { await Amis.accepter(u); dessiner(); }, { largeur: 92 }), bouton("Refuser", async () => { await Amis.refuser(u); dessiner(); }, { variante: "discret", largeur: 86 })], null, apresNom(u, x)))] : []));
+      remplacer(zoneDem, ...(dem.length ? [h("div.ti-sect", {}, `Demandes reçues (${dem.length})`), ...dem.map(([u, x], i) => ligne(x.pseudo || "?", i + 2, "veut être ton ami", "off",
+        [bouton("Accepter", () => agir(Amis.accepter(u)), { largeur: 92 }), bouton("Refuser", () => agir(Amis.refuser(u)), { variante: "discret", largeur: 86 })], null, apresNom(u, x)))] : []));
       const ids = Object.keys(Amis.liste).sort((a, b) => Number(Amis.statut(Amis.profils[b])[2]) - Number(Amis.statut(Amis.profils[a])[2]));
-      zoneAmis.replaceChildren(h("div.ti-sect", {}, `Mes amis (${ids.length})`), ...(ids.length ? ids.map((u, i) => { const p = Amis.profils[u] || {}, [st, cls] = Amis.statut(p);
-        const act = h("button.lien.retirer-ami", { style: { color: "var(--texte2)", fontSize: "13px" }, onclick: async () => { if (await confirmer("Retirer cet ami ?", `${capitaliser(p.pseudo || "?")} ne sera plus dans ta liste (et toi plus dans la sienne).`, "Retirer")) { await Amis.retirer(u); dessiner(); } } }, "Retirer");
+      remplacer(zoneAmis, h("div.ti-sect", {}, `Mes amis (${ids.length})`), ...(ids.length ? ids.map((u, i) => { const p = Amis.profils[u] || {}, [st, cls] = Amis.statut(p);
+        const act = h("button.lien.retirer-ami", { style: { color: "var(--texte2)", fontSize: "13px" }, onclick: async () => { if (await confirmer("Retirer cet ami ?", `${capitaliser(p.pseudo || "?")} ne sera plus dans ta liste (et toi plus dans la sienne).`, "Retirer")) agir(Amis.retirer(u)); } }, "Retirer");
         let plus = []; if (ja().actions) { try { plus = [].concat(ja().actions(u, p, ctx()) || []).filter(Boolean); } catch (e) {} }
         const ouvrir = ja().ouvrir ? () => { try { ja().ouvrir(u, p, ctx()); } catch (e) {} } : null;
         const remplace = plus.some(e => e.classList && e.classList.contains("remplace-retirer"));  // « Rejoindre » / « Inviter » du jeu à la place de « Retirer »
@@ -171,13 +174,15 @@ function ouvrirCompte(apres) {
   chPseudo.addEventListener("input", () => { const x = Socle.nettoyerPseudo(chPseudo.value); if (x !== chPseudo.value) chPseudo.value = x; });
   const blocPseudo = h("div.col.cache", {}, h("div.t2.gras", { style: { fontSize: "14px", margin: "10px 0 2px" } }, "Pseudo (visible par tes amis)"), chPseudo);
   const montrerPseudo = v => { blocPseudo.classList.remove("cache"); if (v !== undefined) chPseudo.value = Socle.nettoyerPseudo(v); chPseudo.focus(); };
-  async function creer() {
+  let occupe = false;   // deux appuis, ou Entrée puis le bouton : une seule demande au serveur
+  const seul = f => async (...a) => { if (occupe) return; occupe = true; try { await f(...a); } finally { occupe = false; } };
+  const creer = seul(async () => {
     const p = Socle.nettoyerPseudo(blocPseudo.classList.contains("cache") ? Socle.pseudo() : chPseudo.value).trim();
     if (!p || p === "ANONYME") { montrerPseudo(""); return dire("Choisis ton pseudo : deux joueurs ne peuvent pas avoir le même."); }
     dire("Vérification du pseudo…", "var(--texte2)");
     const e = await Pseudos.reserver(p); if (e) { montrerPseudo(p); return dire(e); }
-    agir(Compte.creer);
-  }
+    await agir(Compte.creer);
+  }), connecter = seul(() => agir(Compte.connecter));
   const msg = h("div.gras", { style: { fontSize: "14px", minHeight: "20px", marginTop: "6px", color: "var(--danger)" } });
   const dire = (t, c = "var(--danger)") => { msg.textContent = t; msg.style.color = c; };
   async function agir(action) {
@@ -191,7 +196,7 @@ function ouvrirCompte(apres) {
     const err = await Compte.reinitialiser(mail.value);
     dire(err || `Un e-mail pour choisir un nouveau mot de passe a été envoyé à ${mail.value.trim()}.`, err ? "var(--danger)" : "var(--succes)");
   }
-  mdp.addEventListener("keydown", e => e.key === "Enter" && agir(Compte.connecter));
+  mdp.addEventListener("keydown", e => e.key === "Enter" && connecter());
   const lab = t => h("div.t2.gras", { style: { fontSize: "14px", margin: "10px 0 2px" } }, t);
   const o = superposition(h("div.col.fenetre-compte", {}, h("div.titre", { style: { fontSize: "28px" } }, "Mon compte"),
     h("div.t2", { style: { margin: "4px 0 6px" } }, "Le même compte sur ton téléphone, ta tablette et ton ordinateur, et dans tous les jeux : tu retrouves partout ton avancement et tes amis."),
@@ -200,7 +205,7 @@ function ouvrirCompte(apres) {
     h("div.ligne", { style: { justifyContent: "flex-end", gap: "8px", marginTop: "18px", flexWrap: "wrap" } },
       bouton("Annuler", () => o.cacher(), { variante: "discret", largeur: 110 }),
       bouton("Créer le compte", creer, { variante: "secondaire", largeur: 160 }),
-      bouton("Se connecter", () => agir(Compte.connecter), { largeur: 150 }))), 480);
+      bouton("Se connecter", connecter, { largeur: 150 }))), 480);
   o.montrer(); mail.focus();
 }
 Socle.ouvrirCompte = ouvrirCompte;

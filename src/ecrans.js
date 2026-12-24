@@ -18,12 +18,22 @@ Socle.brancher = jeu => {
   if (Socle.Notifs) Socle.Notifs.demarrer();
 };
 Socle.demarrer = jeu => {
+  Socle.ecransDuSocle = true;
   if (jeu.retour !== false) installerRetour();   // demarrer({ retour: false }) : le jeu gère lui-même le bouton retour
   Socle.jeu = jeu; Socle.choisirJeu(jeu.id); Socle.chargerTheme(); Socle.accueil();
   if (Socle.Compte) { Socle.Compte.demarrer(); Socle.Amis.demarrer(); if (Socle.Compte.email()) Socle.FB.jeton().then(t => t && Socle.FB.synchro()); }
   if (Socle.Notifs) Socle.Notifs.demarrer();
 };
+/* accueil redessiné sans action du joueur (avancement reçu d'un autre appareil, minuit…) : jamais sous une fenêtre ouverte, elle serait fermée :
+   on attend qu'elle se ferme. On reste à la même hauteur de page. */
+let attenteAccueil = 0;
+Socle.rafraichirAccueil = () => {
+  clearTimeout(attenteAccueil); if (!Socle.enAccueil) return;
+  if (document.querySelector(".voile:not(.cache)")) { attenteAccueil = setTimeout(Socle.rafraichirAccueil, 400); return; }
+  const y = window.scrollY; Socle.accueil(); if (y) requestAnimationFrame(() => window.scrollTo(0, y));
+};
 Socle.accueil = function accueil() {
+  clearTimeout(attenteAccueil);
   const j = Socle.jeu;
   const carte = e => { const sous = typeof e.sousTitre === "function" ? e.sousTitre() : e.sousTitre;   // sousTitre : texte, ou fonction recalculée à chaque affichage
     return h("button.carte-menu" + (e.classe || ""), { onclick: e.action }, h("div", {}, h("div.t", {}, e.titre), sous ? h("div.s", {}, sous) : null), h("span.chevron", { html: svg("chevron", 22) })); };
@@ -183,10 +193,12 @@ function installerRetour() {
   addEventListener("keydown", armer, { once: true, capture: true });
   addEventListener("popstate", () => {
     if (history.state && history.state.socle === 1) return;  // avance : rien à faire
-    const ouvert = [...document.querySelectorAll(".voile:not(.cache)")].pop();
+    // ce qui est ouvert par-dessus l'écran se ferme d'abord : fenêtre, tiroir (avec sa propre fermeture s'il en a une : element.fermer), chat du téléphone
+    const ouvert = [...document.querySelectorAll(".voile:not(.cache), .tiroir-inviter:not(.cache)")].pop(), chat = Socle.Chat && Socle.Chat.ouvert && !Socle.Chat.pc();
     if (Socle.enAccueil && !ouvert) { history.back(); return; }  // sur l'accueil : le retour quitte vraiment la page
     armer();
-    if (ouvert) { const d = ouvert.querySelector(".dlg-non") || ouvert.querySelector(".dlg-oui"); if (d) d.click(); else ouvert.classList.add("cache"); return; }
+    if (ouvert) { const d = ouvert.querySelector(".dlg-non") || ouvert.querySelector(".dlg-oui"); if (ouvert.fermer) ouvert.fermer(); else if (d) d.click(); else ouvert.classList.add("cache"); return; }
+    if (chat) { Socle.Chat.basculer(false); return; }
     const b = document.querySelector('button.icone[aria-label="Retour"], button.icone[aria-label="Quitter"]');
     const suite = () => { if (b) b.click(); else Socle.accueil(); };
     if (Socle.enJeu && Socle.quitterJeu) { Socle.quitterJeu(); return; }  // le jeu demande lui-même la confirmation

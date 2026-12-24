@@ -55,9 +55,14 @@ const SVG = {
   cadenas: '<rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 const svg = (nom, taille) => `<svg viewBox="0 0 24 24"${taille ? ` style="width:${taille}px;height:${taille}px"` : ""}>${SVG[nom]}</svg>`;
+// remplace le contenu seulement si ce qui s'affiche a changé : un bouton redessiné pendant qu'on appuie dessus perd le clic
+function remplacer(e, ...enfants) { const neuf = h("div", {}, ...enfants); if (neuf.innerHTML !== e.innerHTML) e.replaceChildren(...neuf.childNodes); }
 const icone = (nom, onclick, cadre = false, titre = "") => h("button.icone" + (cadre ? ".cadre" : ""), { onclick, html: svg(nom), "aria-label": titre || nom, title: titre });
+// bouton ; si onclick renvoie une promesse (création d'un salon, connexion…), les appuis suivants sont ignorés jusqu'à ce qu'elle soit finie
 function bouton(texte, onclick, opts = {}) {
-  const b = h("button.btn" + (opts.variante ? "." + opts.variante : "") + (opts.grand ? ".grand" : ""), { onclick: e => { if (!b.disabled) onclick(e); }, style: { width: opts.largeur ? opts.largeur + "px" : null, height: opts.hauteur ? opts.hauteur + "px" : null, maxWidth: "100%" } }, texte);
+  let occupe = false;
+  const appuyer = e => { if (b.disabled || occupe) return; const r = onclick(e); if (r && typeof r.then === "function") { occupe = true; r.then(() => { occupe = false; }, x => { occupe = false; throw x; }); } };
+  const b = h("button.btn" + (opts.variante ? "." + opts.variante : "") + (opts.grand ? ".grand" : ""), { onclick: appuyer, style: { width: opts.largeur ? opts.largeur + "px" : null, height: opts.hauteur ? opts.hauteur + "px" : null, maxWidth: "100%" } }, texte);
   return b;
 }
 function chips(valeurs, valeur, onchange) {
@@ -139,6 +144,6 @@ function ligneReglage(ic, nom, controle, o = {}) {  // o.desc : texte (ou élém
 const groupeReglages = (titre, ...lignes) => [h("div.rg-gt", {}, titre), h("div.rg-carte", {}, ...lignes.filter(Boolean))];
 
 const mmss = v => `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(Math.floor(v % 60)).padStart(2, "0")}`;
-Socle.dom = { h, APP, ecran, SVG, svg, icone, bouton, chips, stepper, curseur, caseACocher, superposition, dialogue, confirmer, informer, boutonRetour, entete, interrupteur, segments, ligneReglage, groupeReglages, mmss, ajouterNettoyage: f => nettoyageEcran.push(f) };
+Socle.dom = { h, APP, ecran, remplacer, SVG, svg, icone, bouton, chips, stepper, curseur, caseACocher, superposition, dialogue, confirmer, informer, boutonRetour, entete, interrupteur, segments, ligneReglage, groupeReglages, mmss, ajouterNettoyage: f => nettoyageEcran.push(f) };
 })();
 if (typeof module !== "undefined") module.exports = Socle;

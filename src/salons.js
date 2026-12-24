@@ -19,7 +19,7 @@
 "use strict";
 var Socle = globalThis.Socle = globalThis.Socle || {};
 (function () {
-const { h, ecran, bouton, icone, svg, informer, confirmer, superposition, boutonRetour, interrupteur, segments, ligneReglage } = Socle.dom;
+const { h, ecran, bouton, icone, svg, informer, confirmer, superposition, boutonRetour, interrupteur, segments, ligneReglage, remplacer } = Socle.dom;
 const FB = Socle.FB, SV = { ".sv": "timestamp" };
 const MAX = 8, DELAI_ABANDON_MS = 1800000, DELAI_REPRISE = 7200;
 const PAS_DE_RESEAU = "Connexion au serveur impossible. Vérifie ta connexion internet.";
@@ -66,11 +66,12 @@ const M = Socle.Salons = {
      chaque entrée. Une page qui lit un autre identifiant que le sien, après avoir vu le sien confirmé, quitte le salon sans libérer la
      place (l'autre appareil la garde). La confirmation évite qu'une page qui arrive s'expulse en lisant l'ancienne valeur. */
   appareil: "a" + Math.random().toString(36).slice(2, 12).padEnd(10, "0"), appareilVu: false,
-  // lecture du salon ; si on n'y figure plus pendant 10 s (salon fermé, exclu après une longue veille) : retour au menu multijoueur
+  // lecture du salon ; si on n'y figure plus pendant 10 s (salon fermé, exclu après une longue veille) : retour au menu multijoueur.
+  // Pas de réponse du serveur (coupure) : null, et on n'en conclut rien, même si elle dure : la partie continue quand le réseau revient.
   async lireSalon() {
     if (!this.lobby) return null;
-    const lobby = this.lobby, d = await this.lireDonnees(lobby);
-    if (lobby !== this.lobby) return null;
+    const lobby = this.lobby, lu = await this.lireDonnees(lobby), d = lu.data;
+    if (lobby !== this.lobby || !lu.ok) return null;
     if (d && d.players && d.players[FB.uid]) {
       const a = d.players[FB.uid].appareil;
       if (a === this.appareil) this.appareilVu = true;
@@ -87,9 +88,12 @@ const M = Socle.Salons = {
       this.dernierRetour = Date.now();
       const moi = { name: Socle.pseudo(), score: this.score, last_seen: SV, arrivee: SV, theme: themeJoueur(), appareil: M.appareil }, preuve = await preuveSalon(lobby, this.mdp);
       if (preuve) moi.preuve = preuve;
-      if (await FB.ok("PUT", J(`lobbies/${lobby}/players/${FB.uid}`), moi)) {
+      const e = await FB.req("PUT", J(`lobbies/${lobby}/players/${FB.uid}`), moi);
+      if (!e.ok && !FB.refuse(e)) return null;   // coupure
+      if (e.ok) {
+        if (lobby === this.lobby) this.vuOk = Date.now();
         const d2 = await FB.get(J(`lobbies/${lobby}`));
-        if (lobby === this.lobby && d2 && d2.players && d2.players[FB.uid]) { this.vuOk = Date.now(); return d2; }
+        if (lobby === this.lobby && d2 && d2.players && d2.players[FB.uid]) return d2;
       }
     }
     if (this.vuOk && Date.now() - this.vuOk > 10000) return this.perdu();
@@ -107,14 +111,15 @@ const M = Socle.Salons = {
     return null;
   },
   /* flux temps réel du salon (EventSource) : chaque changement arrive aussitôt. Relecture classique en secours : flux pas encore
-     prêt, coupé, muet, ou juste après une de nos écritures que le flux n'a pas encore montrée. */
+     prêt, coupé, muet, ou juste après une de nos écritures que le flux n'a pas encore montrée.
+     lireDonnees : { ok, data } ; ok faux : pas de réponse ; data null : on n'est pas dans ce salon, ou il n'existe plus (lecture refusée). */
   flux: null, ecrit: 0, reveils: new Set(), fluxEchec: 0,
   async lireDonnees(lobby) {
     const f = this.flux;
     if (f && f.code !== lobby) this.fermerFlux();
-    else if (f && f.pret && Date.now() - f.vu < 70000 && (f.vu > this.ecrit || Date.now() - this.ecrit > 1500)) return structuredClone(f.data);
+    else if (f && f.pret && Date.now() - f.vu < 70000 && (f.vu > this.ecrit || Date.now() - this.ecrit > 1500)) return { ok: true, data: structuredClone(f.data) };
     this.ouvrirFlux(lobby);
-    return FB.get(J(`lobbies/${lobby}`));
+    const r = await FB.req("GET", J(`lobbies/${lobby}`)); return { ok: r.ok || FB.refuse(r), data: r.ok ? r.data : null };
   },
   async ouvrirFlux(code) {
     if (!window.EventSource || this.flux || Date.now() - this.fluxEchec < 3000) return;
@@ -154,17 +159,14 @@ const M = Socle.Salons = {
     this.ecrit = Date.now(); return FB.ok(methode, J(`lobbies/${this.lobby}${chemin ? "/" + chemin : ""}`), val);
   },
   // signe de vie toutes les 5 s (et heure du serveur) ; l'hôte tient la liste des salons à jour
-  demarrerBattement() {
-    if (this.battement) return;
-    const tic = async () => {
-      if (!this.lobby) return;
-      if (this.spectateur) { FB.req("PATCH", J(`lobbies/${this.lobby}/spectateurs/${FB.uid}`), { last_seen: SV, name: Socle.pseudo() }); return; }
-      const uid = FB.uid; this.memoriser();
-      const r = await FB.req("PATCH", J(`lobbies/${this.lobby}`), { maj: SV, [`players/${uid}/last_seen`]: SV, [`players/${uid}/name`]: Socle.pseudo(), [`players/${uid}/score`]: this.score });
-      if (r.ok && r.data && typeof r.data.maj === "number") FB.offset = (r.data.maj - (r.avant + r.rtt / 2)) / 1000;
-      if (this.estHote) this.majIndex();
-    };
-    this.battement = setInterval(tic, 5000); tic();
+  demarrerBattement() { if (!this.battement) this.battement = setInterval(() => this.battre(), 5000); this.battre(); },
+  async battre() {
+    if (!this.lobby) return;
+    if (this.spectateur) { FB.req("PATCH", J(`lobbies/${this.lobby}/spectateurs/${FB.uid}`), { last_seen: SV, name: Socle.pseudo() }); return; }
+    const uid = FB.uid; this.memoriser();
+    const r = await FB.req("PATCH", J(`lobbies/${this.lobby}`), { maj: SV, [`players/${uid}/last_seen`]: SV, [`players/${uid}/name`]: Socle.pseudo(), [`players/${uid}/score`]: this.score });
+    if (r.ok && r.data && typeof r.data.maj === "number") FB.offset = (r.data.maj - (r.avant + r.rtt / 2)) / 1000;
+    if (this.estHote) this.majIndex();
   },
   majIndex() {
     if (!this.lobby) return;
@@ -222,7 +224,10 @@ window.addEventListener("pagehide", () => {
   if (M.lobby && FB.jetonId) fetch(FB.url(J(`lobbies/${M.lobby}/${M.spectateur ? "spectateurs" : "players"}/${FB.uid}`), FB.jetonId), { method: "DELETE", keepalive: true }).catch(() => {});
 });
 
-/* ---- entrer dans un salon */
+/* ---- entrer dans un salon
+   rejoindre, entrerSpectateur, demanderARegarder : true, false (refusé : salon disparu ou mauvais mot de passe) ou null (pas de réponse du
+   serveur : le message est déjà affiché, et l'appelant ne doit rien oublier : « Reprendre », l'invitation). */
+const sansReseau = () => { informer(PAS_DE_RESEAU, "Pas de connexion"); return null; };
 async function avecPseudo(suite) {
   if (!Socle.pseudoAnonyme()) return suite();
   Socle.exigerPseudo(true, suite);
@@ -232,11 +237,13 @@ async function rejoindre(c, motDePasse, silencieux = false, score = null) {
   if (preuve) joueur.preuve = preuve;
   if (score === null) M.repriseExtra = null;
   if (score === null) {  // pas pour « Reprendre » (on y a gardé sa place) : partie en cours → demande à l'hôte ; salon plein → spectateur
-    const idx = await FB.get(J(`index/${c}`)) || {};
-    if (idx.status === "playing") return demanderARegarder(c, motDePasse, preuve);
+    const r = await FB.req("GET", J(`index/${c}`)); if (!r.ok) return sansReseau();
+    const idx = r.data || {};
+    if (idx.status === "playing") return demanderARegarder(c, motDePasse, preuve, silencieux);
     if ((idx.nb || 0) >= MAX) return entrerSpectateur(c, motDePasse, preuve, silencieux);
   }
-  if (!(await FB.ok("PUT", J(`lobbies/${c}/players/${FB.uid}`), joueur))) { if (!silencieux) informer("Ce salon est introuvable.", "Salon introuvable"); return false; }
+  const e = await FB.req("PUT", J(`lobbies/${c}/players/${FB.uid}`), joueur);
+  if (!e.ok) { if (!FB.refuse(e)) return sansReseau(); if (!silencieux) informer("Ce salon est introuvable.", "Salon introuvable"); return false; }
   const d = await FB.get(J(`lobbies/${c}`)) || {};
   if (Object.keys(d.players || {}).length > MAX) { await FB.ok("DELETE", J(`lobbies/${c}/players/${FB.uid}`)); return entrerSpectateur(c, motDePasse, preuve, silencieux); }
   Object.assign(M, { appareilVu: false, spectateur: false, estHote: false, lobby: c, score: score || 0, reprise: score !== null, vuOk: Date.now(), mdp: motDePasse, visible: (d.settings || {}).visible !== false });
@@ -246,15 +253,17 @@ async function rejoindre(c, motDePasse, silencieux = false, score = null) {
 // salon plein (avant la partie) → on entre comme spectateur ; « Prendre la place » dès qu'une place se libère
 async function entrerSpectateur(c, motDePasse, preuve, silencieux = false) {
   const fiche = { name: Socle.pseudo(), last_seen: SV, arrivee: SV }; if (preuve) fiche.preuve = preuve;
-  if (!(await FB.ok("PUT", J(`lobbies/${c}/spectateurs/${FB.uid}`), fiche))) { if (!silencieux) informer("Impossible d'entrer dans ce salon.", "Salon introuvable"); return false; }
+  const e = await FB.req("PUT", J(`lobbies/${c}/spectateurs/${FB.uid}`), fiche);
+  if (!e.ok) { if (!FB.refuse(e)) return sansReseau(); if (!silencieux) informer("Impossible d'entrer dans ce salon.", "Salon introuvable"); return false; }
   Object.assign(M, { spectateur: true, estHote: false, lobby: c, score: 0, reprise: false, vuOk: Date.now(), mdp: motDePasse });
   M.demarrerBattement(); salon();
   return true;
 }
 // partie en cours → demande à l'hôte de la regarder ; fenêtre d'attente jusqu'à sa réponse
-async function demanderARegarder(c, motDePasse, preuve) {
+async function demanderARegarder(c, motDePasse, preuve, silencieux = false) {
   const chemin = J(`demandes/${c}/${FB.uid}`), dem = { name: Socle.pseudo(), t: SV }; if (preuve) dem.preuve = preuve;
-  if (!(await FB.ok("PUT", chemin, dem))) return false;  // mauvais mot de passe ou salon disparu
+  const e = await FB.req("PUT", chemin, dem);
+  if (!e.ok) { if (!FB.refuse(e)) return sansReseau(); if (!silencieux) informer("Ce salon est introuvable.", "Salon introuvable"); return false; }  // mauvais mot de passe ou salon disparu
   const idx = await FB.get(J(`index/${c}`)) || {};
   let fini = false;
   const quitter = bouton("Quitter", async () => {
@@ -265,21 +274,24 @@ async function demanderARegarder(c, motDePasse, preuve) {
   const o = superposition(h("div.attente", {}, h("div.rond"), h("div.titre", { style: { fontSize: "24px" } }, "En attente de l'hôte"),
     h("div.t2", {}, `${cap(idx.hote || "L'hôte")} doit accepter ta demande. Tu regarderas la partie en spectateur, puis tu pourras prendre une place au retour au salon.`), quitter), 440);
   document.querySelectorAll(".voile:not(.cache)").forEach(v => v !== o && v.classList.add("cache"));
-  o.classList.add("attente-hote"); o.montrer();
+  o.classList.add("attente-hote"); o.fermer = () => quitter.click(); o.montrer();
   const gen = M.gen; let n = 0;
   while (!fini) {
     await new Promise(r => setTimeout(r, 1500)); if (fini) break;
     if (gen !== M.gen) { fini = true; FB.ok("DELETE", chemin); break; }
-    if (await FB.get(J(`lobbies/${c}/spectateurs/${FB.uid}`))) {  // accepté
+    // la demande puis la place, dans cet ordre : l'hôte qui accepte écrit la place avant d'effacer la demande
+    const encore = await FB.req("GET", chemin), place = await FB.req("GET", J(`lobbies/${c}/spectateurs/${FB.uid}`));
+    if (fini) break;
+    if (place.ok && place.data) {  // accepté
       fini = true; o.remove();
       Object.assign(M, { spectateur: true, estHote: false, lobby: c, score: 0, reprise: false, vuOk: Date.now(), mdp: motDePasse });
       M.demarrerBattement(); salon(); return true;
     }
-    const encore = await FB.get(chemin);
+    // refusée ; ou plus personne dans la partie (salon supprimé, ou plus de signe de vie) : on n'attend pas pour rien
+    const lu = await FB.req("GET", J(`index/${c}`)), ix = lu.data || {}, partis = lu.ok && FB.maintenant() * 1000 - (ix.maj || 0) > 30000;
     if (fini) break;
-    if (!encore) { fini = true; o.remove(); informer("L'hôte a refusé ta demande, ou la partie est terminée.", "Demande refusée"); return true; }
-    const ix = await FB.get(J(`index/${c}`)) || {};
-    if (ix.status === "waiting") { fini = true; o.remove(); await FB.ok("DELETE", chemin); return rejoindre(c, motDePasse); }
+    if ((encore.ok && place.ok && !encore.data) || partis) { fini = true; o.remove(); if (partis) FB.ok("DELETE", chemin); informer("L'hôte a refusé ta demande, ou la partie est terminée.", "Demande refusée"); return true; }
+    if (lu.ok && ix.status === "waiting") { fini = true; o.remove(); await FB.ok("DELETE", chemin); return rejoindre(c, motDePasse); }
     if (++n % 3 === 0) FB.req("PATCH", chemin, { t: SV });  // la demande reste « active » pour l'hôte
   }
   return true;
@@ -297,7 +309,7 @@ function surveillerDemandes() {
     const code = M.lobby, d = await FB.get(J(`demandes/${code}`)) || {};
     if (code !== M.lobby) return;
     const recentes = Object.entries(d).filter(([u, v]) => v && !traitees.has(u) && FB.maintenant() * 1000 - (v.t || 0) < 15000);
-    boite.replaceChildren(...recentes.map(([u, v]) => h("div.demande", { "data-uid": u }, h("div", {}, h("b", {}, cap(v.name || "?")), " veut regarder la partie"),
+    remplacer(boite, ...recentes.map(([u, v]) => h("div.demande", { "data-uid": u }, h("div", {}, h("b", {}, cap(v.name || "?")), " veut regarder la partie"),
       h("div.btns", {},
         bouton("Refuser", async () => { traitees.add(u); await FB.ok("DELETE", J(`demandes/${code}/${u}`)); }, { variante: "discret" }),
         bouton("Accepter", async () => { traitees.add(u); if (await M.ecrire("PUT", `spectateurs/${u}`, { name: v.name || "?", last_seen: SV, arrivee: SV })) await FB.ok("DELETE", J(`demandes/${code}/${u}`)); })))));
@@ -318,9 +330,9 @@ M.accueil = function multiAccueil() {
       bouton("Reprendre", () => reprendre(pe), { largeur: 150, hauteur: 44 }), bouton("Ignorer", () => { M.oublier(); afficherReprise(); }, { variante: "discret", largeur: 110, hauteur: 44 })));
   }
   async function reprendre(pe) {
-    if (!(await FB.jeton())) return informer(PAS_DE_RESEAU, "Pas de connexion");
+    if (!(await FB.jeton())) return sansReseau();
     M.repriseExtra = pe.extra === undefined ? null : pe.extra;
-    if (!(await rejoindre(pe.code, pe.mdp || "", true, Number(pe.score) || 0))) { M.oublier(); afficherReprise(); informer("Cette partie est terminée ou le salon n'existe plus.", "Partie terminée"); }
+    if (await rejoindre(pe.code, pe.mdp || "", true, Number(pe.score) || 0) === false) { M.oublier(); afficherReprise(); informer("Cette partie est terminée ou le salon n'existe plus.", "Partie terminée"); }
   }
   const tuile = (cls, ic, t, st, f) => h("button.action." + cls, { onclick: f }, h("span.ico", { html: svg(ic, 24) }), h("div", {}, h("div.t", {}, t), h("div.s", {}, st)));
   ecran(h("div.entete", {}, boutonRetour(Socle.accueil, "Accueil"), h("div.milieu"), Socle.pucePseudo ? Socle.pucePseudo(M.accueil) : h("div")),
@@ -346,7 +358,7 @@ function rejoindreSalon() {
   const contenuMdp = h("div.col.fenetre-mdp", {}, h("div.titre", { style: { fontSize: "28px" } }, "Salon protégé"), h("div.t2", { style: { margin: "4px 0 14px" } }, "Entre le mot de passe donné par l'hôte."), mdp, erreurMdp,
     h("div.ligne", { style: { justifyContent: "flex-end", gap: "10px", marginTop: "12px" } }, bouton("Annuler", () => vueMdp.cacher(), { variante: "discret", largeur: 130 }), bouton("Rejoindre", verifierMdp, { largeur: 150 })));
   mdp.addEventListener("keydown", e => e.key === "Enter" && verifierMdp());
-  async function verifierMdp() { if (!(await rejoindre(codeCible, mdp.value.trim(), true))) erreurMdp.textContent = "Mot de passe incorrect"; }
+  async function verifierMdp() { if (await rejoindre(codeCible, mdp.value.trim(), true) === false) erreurMdp.textContent = "Mot de passe incorrect"; }
   ecran(h("div.entete", {}, boutonRetour(M.accueil, "Multijoueur")),
     h("div.centre", {}, h("div", { style: { width: "min(748px, 94vw)" } },
       h("div.titre", { style: { fontSize: "min(46px, 10vw)", margin: "6px 0 20px" } }, "Rejoindre un salon"),
@@ -357,9 +369,9 @@ function rejoindreSalon() {
   vueMdp = superposition(contenuMdp, 460);
   async function charger() {
     liste.replaceChildren(h("div.t2", { style: { padding: "10px 0", fontSize: "15px" } }, "Chargement…"));
-    if (!(await FB.jeton())) { liste.replaceChildren(h("div.t2", { style: { padding: "10px 0", fontSize: "16px" } }, "Pas de connexion au serveur : le multijoueur a besoin d'internet.")); return; }
-    await FB.synchro();
-    const data = await FB.get(J("index")) || {};
+    const r = (await FB.jeton()) ? (await FB.synchro(), await FB.req("GET", J("index"))) : { ok: false };
+    if (!r.ok) { liste.replaceChildren(h("div.t2", { style: { padding: "10px 0", fontSize: "16px" } }, "Pas de connexion au serveur : le multijoueur a besoin d'internet.")); return; }
+    const data = r.data || {};
     liste.innerHTML = ""; let n = 0, autres = 0;
     for (const [c, v] of Object.entries(data).sort()) {
       if (!v || typeof v !== "object") continue;
@@ -374,9 +386,10 @@ function rejoindreSalon() {
     if (autres) liste.append(h("div.t2", { style: { padding: "6px 0", fontSize: "14px", color: "var(--danger)" } }, `${autres} salon${autres > 1 ? "s" : ""} d'une autre version du jeu (la tienne : ${version()}). Recharge la page ou mets ${Socle.jeu.nom} à jour.`));
   }
   async function tenterRejoindre(c) {
-    if (!(await FB.jeton())) return informer(PAS_DE_RESEAU, "Pas de connexion");
+    if (!(await FB.jeton())) return sansReseau();
     await FB.synchro();
-    const idx = await FB.get(J(`index/${c}`));
+    const r = await FB.req("GET", J(`index/${c}`)); if (!r.ok) return sansReseau();
+    const idx = r.data;
     if (!idx || FB.maintenant() * 1000 - (idx.maj || 0) > 30000) return informer("Aucun salon actif avec ce code.", "Salon introuvable");
     if (idx.version !== version()) return informer(`Ce salon utilise une autre version du jeu (${idx.version || "?"}). Mets ${Socle.jeu.nom} à jour.`, "Autre version");
     codeCible = c;
@@ -395,13 +408,13 @@ function creerSalon() {
   const ligneMdp = h("div.rg-l.cache", {}, champ);
   const caseMdp = interrupteur(false, v => { ligneMdp.classList.toggle("cache", !v); if (v) champ.focus(); else champ.value = ""; });
   const valider = async () => {
-    if (!(await FB.jeton())) return informer(PAS_DE_RESEAU, "Pas de connexion");
+    if (!(await FB.jeton())) return sansReseau();
     const motDePasse = caseMdp.valeur ? champ.value.trim() : "", uid = FB.uid;
     const valeurs = defauts();
     for (let i = 0; i < 10; i++) {
       const code = String(1000 + Math.floor(Math.random() * 9000));
-      const idx = await FB.get(J(`index/${code}`));
-      if (idx && FB.maintenant() * 1000 - (idx.maj || 0) < 30000) continue;
+      const r = await FB.req("GET", J(`index/${code}`)); if (!r.ok) break;   // pas de réponse : inutile d'essayer dix codes
+      if (r.data && FB.maintenant() * 1000 - (r.data.maj || 0) < 30000) continue;
       if (!(await FB.ok("DELETE", J(`lobbies/${code}`)))) continue;  // refusé si le salon existe et est actif
       const preuve = await preuveSalon(code, motDePasse);
       if (!(preuve ? await FB.ok("PUT", J(`secrets/${code}`), preuve) : await FB.ok("DELETE", J(`secrets/${code}`)))) continue;
@@ -432,14 +445,14 @@ M.boutonLobby = function boutonLobby(question = "Ramener tous les joueurs au sal
          cooperatif (pas de classement : titre, entete et recap seulement) }.
    Boutons : « Rejouer dans ce salon » (hôte ; sinon « En attente de l'hôte… ») et « Retour à l'accueil » ; le salon revient quand l'hôte relance. */
 M.resultats = function resultats(o = {}) {
-  const gen = ++M.gen, cl = o.classement || [], unite = o.unite || "pt", nombre = n => Socle.nombre ? Socle.nombre(n) : String(n);
+  const gen = ++M.gen, cl = o.classement || [], sansClassement = !!o.cooperatif || !cl.length, debut = (M.reglages || {}).debut, unite = o.unite || "pt", nombre = n => Socle.nombre ? Socle.nombre(n) : String(n);
   const rang = {}; let r = 0; cl.forEach((x, i) => { if (i > 0 && x.points < cl[i - 1].points) r = i; rang[x.uid] = r; });
   const gagnants = cl.filter(x => rang[x.uid] === 0).map(x => cap(x.nom));
   const icoHote = uid => h("span.ico-hote", { "data-uid": uid, style: { color: "var(--texte2)", marginLeft: "6px", fontWeight: 400, fontSize: "14px" } });
   const ordinal = n => `${n}<sup style="font-size:.45em;margin-left:1px;vertical-align:top;position:relative;top:.25em">${n === 1 ? "er" : "ème"}</sup>`;  // 1er, 2ème, 3ème (podium seulement : le tableau garde le chiffre seul)
   const pts = n => `${nombre(n)} ${unite}${n > 1 ? "s" : ""}`;
   const ordre = cl.length >= 3 ? [1, 0, 2] : cl.length === 2 ? [1, 0] : [0], hauteurs = [150, 110, 84];
-  const podium = h("div.podium", {}, ordre.map(k => { const x = cl[k], premier = rang[x.uid] === 0;
+  const podium = sansClassement ? null : h("div.podium", {}, ordre.map(k => { const x = cl[k], premier = rang[x.uid] === 0;
     return h("div.centre", {}, premier ? h("div", { style: { color: "var(--mal-t)" }, html: `<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round">${Socle.dom.SVG.couronne}</svg>` }) : null,
       h("div.gras.nom-podium", { style: { fontSize: "17px", margin: "6px 0 12px" } }, cap(x.nom), icoHote(x.uid)),
       h("div.marche", { style: { height: hauteurs[rang[x.uid]] + "px", background: premier ? "var(--mal)" : "var(--tuile)", color: premier ? "var(--sur-mal)" : "var(--texte)" } },
@@ -454,10 +467,10 @@ M.resultats = function resultats(o = {}) {
     else { rejouer = bouton("En attente de l'hôte…", () => {}, { largeur: 280, grand: true, variante: "discret" }); rejouer.disabled = true; }
     zoneBoutons.replaceChildren(rejouer, bouton("Retour à l'accueil", () => { M.quitter(); M.accueil(); }, { largeur: 240, grand: true, variante: "discret" }));
   };
-  const titre = o.titre || (gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et "));
+  const titre = o.titre || (sansClassement ? "Partie terminée" : gagnants.length === 1 ? `${gagnants[0]} remporte la partie` : "Égalité : " + gagnants.join(" et "));
   ecran(haut, h("div.centre", { style: { padding: "18px 0 30px", gap: "0" } },
     o.entete || null, h("div.titre", { style: { fontSize: "46px", margin: "0 0 14px", textAlign: "center" } }, titre),
-    o.cooperatif ? null : podium, o.cooperatif ? null : h("div", { style: { height: "18px" } }), o.cooperatif ? null : tab,
+    podium, sansClassement ? null : h("div", { style: { height: "18px" } }), sansClassement ? null : tab,
     h("div", { style: { height: "14px" } }), o.recap || null, zoneBoutons));
   majBoutons();
   (async () => {
@@ -466,7 +479,7 @@ M.resultats = function resultats(o = {}) {
       await M.attendre(1000); if (gen !== M.gen || !M.lobby) return;
       const d = await M.lireSalon(); if (gen !== M.gen || !d) continue;
       M.verifierHote(d);
-      if (d.status === "waiting") { M.score = 0; M.salon(); return; }
+      if (d.status === "waiting" || (d.settings || {}).debut !== debut) { M.score = 0; M.salon(); return; }   // retour au salon, ou partie déjà relancée pendant une mise en veille (le salon y emmène)
       const hid = (d.settings || {}).host_id;
       document.querySelectorAll(".ico-hote").forEach(e => { e.textContent = e.dataset.uid === hid ? "(hôte)" : ""; });
       if (hote !== M.estHote) { hote = M.estHote; majBoutons(); }
@@ -510,7 +523,9 @@ function salon() {
     h("div.ligne", { style: { marginTop: "20px", gap: "20px", alignItems: "flex-start", flexWrap: "wrap" } },
       h("div.panneau.salon-joueurs", { style: { width: "320px", maxWidth: "100%" } }, h("div.gras", { style: { fontSize: "18px", marginBottom: "4px" } }, "Joueurs"), slots, nbSpect),
       panneauPartie)));
-  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, libres, couleur) {
+  function dessinerJoueur(slot, i, nom, hote, deco, moi, donner, action, libres, couleur, uid = "") {
+    const vu = JSON.stringify([uid, nom, hote, deco, moi, !!donner, action && action[0], libres, couleur, Socle.P.accent, Socle.P.texte]);
+    if (slot.vu === vu) return; slot.vu = vu;   // rien de neuf : le bouton reste en place (redessiné pendant qu'on appuie dessus, il perdrait le clic)
     const cj = nom && couleurOk(couleur) ? couleur : Socle.couleurAvatar ? Socle.couleurAvatar(i) : "var(--accent)";
     const avatar = (n, t, k) => { const e = Socle.avatar(n, t, k); if (couleurOk(couleur)) { e.style.background = cj; e.style.color = Socle.couleurs.contraste(cj); } return e; };
     slot.className = "joueur" + (nom ? " plein" : ""); slot.innerHTML = ""; slot.style.setProperty("--jc", cj); slot.style.boxShadow = nom && couleurOk(couleur) ? `inset 0 0 0 2px ${cj}` : "";
@@ -536,15 +551,17 @@ function salon() {
   }
   async function prendrePlace() {
     if (!M.spectateur) return;
-    const d = await FB.get(J(`lobbies/${M.lobby}`)) || {};
+    const r = await FB.req("GET", J(`lobbies/${M.lobby}`)); if (!r.ok) return sansReseau();
+    const d = r.data || {};
     if (d.status !== "waiting" || Object.keys(d.players || {}).length >= MAX) return informer("Plus de place libre pour le moment.", "Salon complet");
     const preuve = await preuveSalon(M.lobby, M.mdp), j = { name: Socle.pseudo(), score: 0, last_seen: SV, arrivee: SV, theme: themeJoueur(), appareil: M.appareil }; if (preuve) j.preuve = preuve;
     M.spectateur = false;
     if (!(await M.ecrire("PUT", `players/${FB.uid}`, j))) { M.spectateur = true; return informer("Impossible de prendre la place.", "Salon"); }
     await M.ecrire("DELETE", `spectateurs/${FB.uid}`); M.score = 0;
   }
+  let lance = 0;   // partie lancée, pas encore vue par la relecture du salon : un 2e appui en lancerait une autre
   async function lancerPartie() {
-    if (!M.estHote || M.nbJoueurs < 2) return;
+    if (!M.estHote || M.nbJoueurs < 2 || Date.now() - lance < 3000) return;
     // joueurs actifs, par ordre d'arrivée (le jeu en tire l'ordre des tours…)
     const d = await M.lireSalon(); if (!d || gen !== M.gen) return;
     const p = d.players || {}, serveur = Math.max(0, ...Object.values(p).map(x => x.last_seen || 0));
@@ -552,7 +569,7 @@ function salon() {
     joueurs.sort((a, b) => ((p[a].arrivee || 9e15) - (p[b].arrivee || 9e15)) || (a < b ? -1 : 1));
     const ns = Object.assign({}, valeurs, multi().lancer ? multi().lancer(Object.assign({}, valeurs), joueurs) : {}, { host_id: FB.uid, visible: M.visible, version: version(), debut: FB.maintenant() });
     M.reglages = ns; M.statut = "playing"; M.majIndex();
-    await M.ecrire("PATCH", "", { status: "playing", settings: ns, partie: null, donnees: null });
+    if (await M.ecrire("PATCH", "", { status: "playing", settings: ns, partie: null, donnees: null })) lance = Date.now();
   }
   async function boucle() {
     while (gen === M.gen && M.lobby) {
@@ -575,8 +592,8 @@ function salon() {
         slots.forEach((sl, i) => {
           const pid = pids[i];
           if (pid) dessinerJoueur(sl, i, p[pid].name, pid === hid, serveur > 0 && (serveur - (p[pid].last_seen || 0)) / 1000 > 12, pid === FB.uid,
-            M.estHote && pid !== FB.uid && pid !== hid ? () => donnerHote(pid, p[pid].name) : null, pid === FB.uid && !M.estHote ? ["Passer spectateur", passerSpectateur] : null, 0, (p[pid].theme || {}).c || (pid === FB.uid ? Socle.P.accent : null));
-          else if (libreVu) { sl.className = "joueur cache"; sl.innerHTML = ""; }
+            M.estHote && pid !== FB.uid && pid !== hid ? () => donnerHote(pid, p[pid].name) : null, pid === FB.uid && !M.estHote ? ["Passer spectateur", passerSpectateur] : null, 0, (p[pid].theme || {}).c || (pid === FB.uid ? Socle.P.accent : null), pid);
+          else if (libreVu) { sl.className = "joueur cache"; sl.innerHTML = ""; sl.vu = ""; }
           else { dessinerJoueur(sl, i, null, false, false, false, null, M.spectateur ? ["Prendre la place", prendrePlace] : null, nLibres); libreVu = true; }
         });
         ctxSalon.joueurs = p; extra.forEach(e => { if (typeof e.maj === "function") { try { e.maj(ctxSalon); } catch (x) {} } });
@@ -593,9 +610,9 @@ function salon() {
 }
 /* ---- invitations : <jeu>/invitations/<cible>/<code> = { de, pseudo, t }, écrite par un joueur du salon pour un de ses amis (10 min) */
 const DELAI_INVITATION = 10 * 60000;
-M.lireInvitations = async function () {
-  const inv = await FB.get(J(`invitations/${FB.uid}`)) || {}, now = FB.maintenant() * 1000;
-  return Object.fromEntries(Object.entries(inv).filter(([, x]) => x && now - (x.t || 0) < DELAI_INVITATION));
+M.lireInvitations = async function () {   // null : pas de réponse
+  const r = await FB.req("GET", J(`invitations/${FB.uid}`)), now = FB.maintenant() * 1000; if (!r.ok) return null;
+  return Object.fromEntries(Object.entries(r.data || {}).filter(([, x]) => x && now - (x.t || 0) < DELAI_INVITATION));
 };
 M.delaiInviter = 15000;  // un même ami ne peut être invité qu'une fois toutes les 15 s
 const dernieresInvitations = {};
@@ -620,15 +637,16 @@ function demanderMotDePasse() {
     ch.addEventListener("keydown", e => e.key === "Enter" && fin(ch.value.trim()));
     const o = superposition(h("div.col.fenetre-mdp", {}, h("div.titre", { style: { fontSize: "28px" } }, "Salon protégé"), h("div.t2", { style: { margin: "4px 0 14px" } }, "Entre le mot de passe donné par l'hôte."), ch,
       h("div.ligne", { style: { justifyContent: "flex-end", gap: "10px", marginTop: "14px" } }, bouton("Annuler", () => fin(null), { variante: "discret", largeur: 120 }), bouton("Valider", () => fin(ch.value.trim()), { largeur: 140 }))), 440);
-    o.montrer(); ch.focus();
+    o.fermer = () => fin(null); o.montrer(); ch.focus();
   });
 }
 // rejoindre un salon par son code, sans le taper (invitation ou ami en salon) ; le mot de passe reste demandé.
 // invitation : partie en cours → spectateur directement (l'invitation le permet) ; sinon, comme un joueur qui tape le code
 M.entrerParCode = async function (code, invitation = false) {
-  if (!(await FB.jeton())) return informer(PAS_DE_RESEAU, "Pas de connexion");
+  if (!(await FB.jeton())) return sansReseau();
   await FB.synchro();
-  const idx = await FB.get(J(`index/${code}`));
+  const r = await FB.req("GET", J(`index/${code}`)); if (!r.ok) return sansReseau();   // l'invitation reste
+  const idx = r.data;
   if (!idx || FB.maintenant() * 1000 - (idx.maj || 0) > 30000) { if (invitation) FB.ok("DELETE", J(`invitations/${FB.uid}/${code}`)); return informer("Ce salon n'existe plus.", "Salon fermé"); }
   if (idx.version !== version()) return informer(`Ce salon utilise une autre version du jeu (${idx.version || "?"}). Mets ${Socle.jeu.nom} à jour.`, "Autre version");
   return avecPseudo(async () => {
@@ -638,6 +656,7 @@ M.entrerParCode = async function (code, invitation = false) {
       if (idx.prive) { mdp = await demanderMotDePasse(); if (mdp === null) return; }
       const preuve = await preuveSalon(code, mdp);
       const ok = invitation && idx.status === "playing" ? await entrerSpectateur(code, mdp, preuve, true) : await rejoindre(code, mdp, true);
+      if (ok === null) return;
       if (ok) { if (invitation) FB.ok("DELETE", J(`invitations/${FB.uid}/${code}`)); return; }
       if (!idx.prive) return informer("Impossible de rejoindre ce salon.", "Salon");
       await informer("Mot de passe incorrect.", "Salon protégé");

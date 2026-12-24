@@ -17,12 +17,12 @@ const chemin = code => `/${Socle.jeu.id}/lobbies/${code}/chat`;
 const C = Socle.Chat = {
   code: "", messages: [], locaux: new Map(), connus: null, ouvert: false, nonLus: 0, dernierEnvoi: 0, racine: null, boucle: null, lecture: 0, signature: "",
 
-  // messages du salon : flux temps réel déjà ouvert par les salons, sinon relecture toutes les 3 s
+  // messages du salon : flux temps réel déjà ouvert par les salons, sinon relecture toutes les 3 s ; null : rien de neuf (ou pas de réponse), le fil reste
   async lire() {
     const m = M(), f = m.flux;
     if (f && f.pret && f.code === this.code) return f.data && f.data.chat || {};
     if (Date.now() - this.lecture < 3000) return null;
-    this.lecture = Date.now(); const d = await FB.get(chemin(this.code)); return d || {};
+    this.lecture = Date.now(); const r = await FB.req("GET", chemin(this.code)); return r.ok ? r.data || {} : null;
   },
   mettreAJour(brut) {
     const l = Object.entries(brut || {}).filter(([, v]) => v && typeof v.texte === "string").map(([id, v]) => ({ id, uid: v.uid, pseudo: v.pseudo, texte: v.texte, t: +v.t || 0 }));
@@ -61,7 +61,7 @@ const C = Socle.Chat = {
   },
   demonter() {
     if (!this.racine) return;
-    this.racine.remove(); this.racine = null; this.el = null; this.ouvert = false; this.nonLus = 0; this.connus = null; this.messages = []; this.locaux.clear(); this.lecture = 0; this.signature = "";
+    this.racine.remove(); this.racine = null; this.el = null; this.ouvert = false; this.nonLus = 0; this.connus = null; this.messages = []; this.locaux.clear(); this.lecture = 0; this.signature = ""; this.vuVisible = false; this.dernierId = "";
     document.body.classList.remove("chat-actif", "chat-ouvert");
   },
   basculer(v) {
@@ -84,18 +84,21 @@ const C = Socle.Chat = {
     document.body.classList.toggle("chat-pc", this.pc());
     const sig = this.messages.map(m => m.id).join(",") + "|" + visible;
     if (sig === this.signature) return; this.signature = sig;
-    const bas = e.liste.scrollHeight - e.liste.scrollTop - e.liste.clientHeight < 60;
+    // on descend au dernier message à l'ouverture, après le sien, ou si on était déjà en bas ; en train de relire le haut du fil, on y reste
+    const y = e.liste.scrollTop, dernier = this.messages[this.messages.length - 1], mien = !!dernier && dernier.uid === FB.uid && dernier.id !== this.dernierId;
+    const bas = e.liste.scrollHeight - y - e.liste.clientHeight < 60 || (visible && !this.vuVisible) || mien;
+    this.vuVisible = visible; this.dernierId = dernier && dernier.id;
     e.liste.replaceChildren(...(this.messages.length ? this.messages.map(m => {
       const moi = m.uid === FB.uid;
       return h("div.chat-msg" + (moi ? ".moi" : ""), {}, moi ? null : h("div.chat-qui", {}, Socle.capitaliser(m.pseudo || "?")), h("div.chat-texte", {}, m.texte));
     }) : [h("div.chat-vide", {}, "Aucun message pour l'instant.")]));
-    if (bas || this.messages.length) e.liste.scrollTop = e.liste.scrollHeight;
+    e.liste.scrollTop = bas ? e.liste.scrollHeight : y;
   },
   async envoyer(texte, libre) {
     const e = this.el; if (!e || M().spectateur) return;
     texte = String(texte || "").trim().slice(0, MAX_CAR); if (!texte) return;
-    const montrer = m => { e.err.textContent = m || ""; };
-    if (Date.now() - this.dernierEnvoi < ANTISPAM_MS) return montrer("Doucement : un message toutes les 2 secondes.");
+    const montrer = m => { clearTimeout(this.minuteurErr); e.err.textContent = m || ""; }, reste = ANTISPAM_MS - (Date.now() - this.dernierEnvoi);
+    if (reste > 0) { montrer("Doucement : un message toutes les 2 secondes."); this.minuteurErr = setTimeout(() => montrer(""), reste); return; }
     if (libre && opts() && typeof opts().filtrer === "function") { let r = null; try { r = opts().filtrer(texte); } catch (x) {} if (r) return montrer(r); }
     montrer(""); this.dernierEnvoi = Date.now(); if (libre) e.champ.value = "";
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), code = this.code;

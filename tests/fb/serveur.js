@@ -4,7 +4,7 @@
    Adresses : /<chemin>.json?auth=tok-<uid> (base) ; /v1/accounts:signUp|signInWithPassword|sendOobCode ; /v1/token.
    Administration (tests) : GET /__admin, POST /__reset, POST /__ecrire?chemin=a/b (corps = valeur, sans règles),
    POST /__vieillir?ms=… (recule les heures vu/maj/t/last_seen), GET /__comptes,
-   POST /__compte?email=&mdp=&uid= (compte existant, ex. joueur de SMOUT). */
+   POST /__compte?email=&mdp=&uid= (compte existant, ex. joueur de SMOUT), POST /__perimer?uid= (le jeton de ce joueur est refusé jusqu'à son renouvellement). */
 "use strict";
 const http = require("http"), fs = require("fs");
 const { creer } = require("./base");
@@ -13,6 +13,7 @@ function demarrer({ port = 0, regles, donnees = {} } = {}) {
   const base = creer({ regles, donnees });
   const COMPTES = new Map();  // e-mail → { mdp, uid }
   const EMIS = new Set();     // jetons de rafraîchissement valides
+  const PERIMES = new Set();  // joueurs dont le jeton est périmé pour le serveur
   let n = 0;
   const flux = new Set();
   const notifier = () => { for (const f of flux) f(); };
@@ -33,6 +34,7 @@ function demarrer({ port = 0, regles, donnees = {} } = {}) {
     if (p === "/__comptes") return rep(200, Object.fromEntries([...COMPTES].map(([e, c]) => [e, c.uid])));
     if (p === "/__reset") { base.remplacer({}); COMPTES.clear(); EMIS.clear(); notifier(); return rep(200, true); }
     if (p === "/__compte") { const e = String(u.searchParams.get("email")).toLowerCase(); COMPTES.set(e, { mdp: u.searchParams.get("mdp"), uid: u.searchParams.get("uid") }); return rep(200, true); }
+    if (p === "/__perimer") { PERIMES.add(u.searchParams.get("uid")); return rep(200, true); }
     if (p === "/__ecrire") { base.admin(String(u.searchParams.get("chemin") || "").split("/").filter(Boolean), corps ? JSON.parse(corps) : null); notifier(); return rep(200, true); }
     if (p === "/__vieillir") {
       const ms = Number(u.searchParams.get("ms")) || 0, d = base.tout();
@@ -46,7 +48,7 @@ function demarrer({ port = 0, regles, donnees = {} } = {}) {
       const jeton = (uid, x = {}) => { EMIS.add("r-" + uid); rep(200, Object.assign({ idToken: "tok-" + uid, refreshToken: "r-" + uid, localId: uid, expiresIn: "3600" }, x)); };
       if (p === "/v1/token") {
         const r = new URLSearchParams(corps).get("refresh_token") || "";
-        if (EMIS.has(r)) { const uid = r.slice(2); return rep(200, { id_token: "tok-" + uid, refresh_token: r, user_id: uid, expires_in: "3600" }); }
+        if (EMIS.has(r)) { const uid = r.slice(2); PERIMES.delete(uid); return rep(200, { id_token: "tok-" + uid, refresh_token: r, user_id: uid, expires_in: "3600" }); }
         return rep(400, { error: { message: "INVALID_REFRESH_TOKEN" } });
       }
       const email = String(c.email || "").trim().toLowerCase();
@@ -71,6 +73,7 @@ function demarrer({ port = 0, regles, donnees = {} } = {}) {
     // ---- base
     const ch = decodeURIComponent(p).replace(/\.json$/, "").split("/").filter(Boolean);
     const tok = u.searchParams.get("auth") || "", uid = tok.startsWith("tok-") ? tok.slice(4) : null;
+    if (PERIMES.has(uid)) return rep(401, { error: "Auth token is expired" });
     if (req.method === "GET") {
       if (!base.peutLire(uid, ch)) return rep(401, { error: "Permission denied" });
       if ((req.headers.accept || "").includes("text/event-stream")) return ouvrirFlux(res, ch, uid);
