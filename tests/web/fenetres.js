@@ -144,6 +144,18 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
     await sleep(300); assert.ok(!((await etat()).demo.demandes || {})[code], "sa demande est effacée");
   });
 
+  // ---- ce que le jeu trouve en ouvrant la partie, et ce qui part au compte pendant un salon
+  bloc("ouverture de la partie", async () => {
+    const A = await joueur("NINA", { compte: true }), B = await joueur("OTTO"), code = await salonDe(A, B);
+    // « Reprendre » est mémorisé une fois, pas toutes les 5 s (chaque changement renverrait tout l'avancement au compte)
+    const t = p => p.evaluate(() => Socle.config.lire().partie_en_cours.t), t0 = await t(A); await sleep(6500); assert.strictEqual(await t(A), t0, "rien de neuf : pas réécrit"); assert.strictEqual(await A.evaluate(() => Socle.config.lire().partie_en_cours.code), code);
+    await A.evaluate(() => { Socle.Salons.score = 3; Socle.Salons.memoriser(); }); assert.strictEqual(await A.evaluate(() => Socle.config.lire().partie_en_cours.score), 3, "nouveau score : mémorisé"); await A.evaluate(() => { Socle.Salons.score = 0; });
+    for (const p of [A, B]) await p.evaluate(() => { const f = Socle.jeu.multi.partie; Socle.jeu.multi.partie = () => { window.VUS = Object.values(Socle.Salons.joueurs).map(j => j.name).sort(); return f(); }; });
+    await lancer(A, B); for (const p of [A, B]) assert.deepStrictEqual(await p.evaluate(() => window.VUS), ["NINA", "OTTO"], "joueurs connus dès l'ouverture de la partie");
+    const r = await A.evaluate(async () => { const x = await Socle.Salons.envoyer("PATCH", "", { maj: { ".sv": "timestamp" } }); return [x.ok, x.statut, typeof x.data.maj]; }); assert.deepStrictEqual(r, [true, 200, "number"], "réponse entière : heure du serveur");
+    assert.strictEqual(await A.evaluate(() => Socle.Salons.ecrire("PATCH", "", { maj: { ".sv": "timestamp" } })), true, "ecrire : vrai ou faux");
+  });
+
   // ---- pas de réseau en entrant dans un salon : le message le dit, et ni « Reprendre » ni l'invitation ne sont perdus
   bloc("pas de réseau pour entrer dans un salon", async () => {
     const [A, B] = await Promise.all([joueur("MIA"), joueur("NOE", { compte: true })]), code = await salonDe(A), uid = await B.evaluate(() => Socle.FB.uid);

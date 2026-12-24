@@ -59,7 +59,7 @@ function appliquerFlux(racine, chemin, val) {
 
 /* ---- état commun du salon */
 const M = Socle.Salons = {
-  lobby: "", repriseExtra: null, estHote: false, spectateur: false, score: 0, reglages: {}, mdp: "", visible: true,
+  lobby: "", repriseExtra: null, estHote: false, spectateur: false, score: 0, reglages: {}, joueurs: {}, mdp: "", visible: true,   // joueurs : ceux du salon à l'ouverture de la partie
   nbJoueurs: 1, statut: "waiting", gen: 0, battement: null, vuOk: 0, dernierRetour: 0, reprise: false,
   MAX, successeur, salonDe, preuveSalon, chemin: J,
   /* un seul appareil (ou onglet) par compte dans un salon : chaque page a son identifiant, écrit sur le joueur (players/<uid>/appareil) à
@@ -152,11 +152,13 @@ const M = Socle.Salons = {
   },
   reveiller() { if (this.reveilProg) return; this.reveilProg = setTimeout(() => { this.reveilProg = null; const r = [...this.reveils]; this.reveils.clear(); r.forEach(f => f()); }, 20); },
   // écriture dans le salon (chemin relatif à lobbies/<code>) : la relecture suivante ne se fie pas au flux tant qu'il ne l'a pas montrée
-  ecrire(methode, chemin, val) {
-    if (!this.lobby) return Promise.resolve(false);
+  async ecrire(methode, chemin, val) { return (await this.envoyer(methode, chemin, val)).ok; },
+  // la même écriture, avec la réponse entière { ok, statut, data } : statut 0 = pas de réseau, data = ce qui est enregistré (heures du serveur comprises)
+  async envoyer(methode, chemin, val) {
     // un spectateur n'écrit rien dans la partie ni dans les données des joueurs (en plus des règles et du garde de FB.req)
-    if (this.spectateur && (/^(partie|donnees)(\/|$)/.test(chemin || "") || (!chemin && val && typeof val === "object" && ("partie" in val || "donnees" in val)))) return Promise.resolve(false);
-    this.ecrit = Date.now(); return FB.ok(methode, J(`lobbies/${this.lobby}${chemin ? "/" + chemin : ""}`), val);
+    const interdit = this.spectateur && (/^(partie|donnees)(\/|$)/.test(chemin || "") || (!chemin && val && typeof val === "object" && ("partie" in val || "donnees" in val)));
+    if (!this.lobby || interdit) return { ok: false, statut: 0 };
+    this.ecrit = Date.now(); return FB.req(methode, J(`lobbies/${this.lobby}${chemin ? "/" + chemin : ""}`), val);
   },
   // signe de vie toutes les 5 s (et heure du serveur) ; l'hôte tient la liste des salons à jour
   demarrerBattement() { if (!this.battement) this.battement = setInterval(() => this.battre(), 5000); this.battre(); },
@@ -182,6 +184,8 @@ const M = Socle.Salons = {
     if (!this.lobby || this.spectateur) return;
     const pe = { code: this.lobby, mdp: this.mdp, t: Date.now() / 1000, score: this.score };
     if (multi().reprise) { try { const x = multi().reprise(); if (x !== undefined) pe.extra = x; } catch (e) {} }
+    // rien de neuf depuis moins d'une minute : pas réécrit (appelé toutes les 5 s ; chaque changement renvoie l'avancement entier au compte)
+    const a = Socle.config.lire().partie_en_cours; if (a && Math.abs(pe.t - a.t) < 60 && Socle.Synchro.empreinte({ ...a, t: 0 }) === Socle.Synchro.empreinte({ ...pe, t: 0 })) return;
     Socle.config.maj({ partie_en_cours: pe });
   },
   oublier() { Socle.config.maj({ partie_en_cours: null }); },
@@ -584,7 +588,7 @@ function salon() {
         droite.textContent = M.spectateur ? "Tu es spectateur" : M.estHote ? "Vous êtes l'hôte" : "L'hôte règle la partie";
         if (!M.estHote || !adopte) { valeurs = defauts(); Object.keys(valeurs).forEach(k => { if (k in s) valeurs[k] = s[k]; }); adopte = M.estHote; }
         if (panneauJeu.maj) panneauJeu.maj(Object.assign({}, valeurs), M.estHote);
-        if (d.status === "playing") { M.reglages = s; ouvrirPartie(); return; }
+        if (d.status === "playing") { M.reglages = s; M.joueurs = p; ouvrirPartie(); return; }
         const pids = Object.keys(p).sort((a, b) => ((p[a].arrivee || 9e15) - (p[b].arrivee || 9e15)) || (a < b ? -1 : 1)), n = pids.length;
         const sp = Object.entries(d.spectateurs || {}).filter(([, v]) => !serveur || serveur - ((v || {}).last_seen || 0) <= 25000).length;
         nbSpect.textContent = `👁  ${sp} spectateur${sp > 1 ? "s" : ""}`; nbSpect.classList.toggle("cache", !sp);

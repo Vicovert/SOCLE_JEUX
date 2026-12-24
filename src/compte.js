@@ -299,7 +299,7 @@ var Socle = globalThis.Socle = globalThis.Socle || {};
         for (const k of this.cles()) {
           const brut = this.lireCle(k), local = S.estObjet(brut) ? brut : {}, compte = S.estObjet(o[k]) ? o[k] : {}, vues = connues && (connues[k] || {}), champs = k === cfg && Array.isArray(j.synchroCles) ? j.synchroCles : null;
           let maj = null;
-          const defaut = () => reunir ? S.reunir(local, compte, vues, champs) : Object.fromEntries((champs || Object.keys(compte)).map(c => [c, c in compte ? compte[c] : null]));
+          const defaut = () => reunir ? S.reunir(local, compte, vues, champs) : Object.fromEntries((champs || [...new Set([...Object.keys(local), ...Object.keys(compte)])]).map(c => [c, c in compte ? compte[c] : null]));
           if (k === cfg && j.fusionner) { try { maj = j.fusionner(local, compte, { autreJoueur: autre, change: c => S.change(vues, c, local[c]), defaut }); } catch (e) {} if (!S.estObjet(maj)) maj = defaut(); }
           else if (champs || (reunir && (brut === undefined || S.estObjet(brut)) && (!(k in o) || S.estObjet(o[k])))) maj = defaut();
           try {

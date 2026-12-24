@@ -132,6 +132,18 @@ const REGLES = { rules: Object.assign({}, require("../fb/regles_v7_extrait.json"
     await cacher(B, true); await sleep(50); await cacher(B, false, 20000); await attendre(B, () => Socle.Stats.lire("opt_stats").parties.length === 1, "relu au retour sur la page", 3000);
   });
 
+  // ---- jeu qui complète la réunion du socle (reunir: true et fusionner, sans synchroCles) : comme RÉMOMY
+  bloc("fusionner qui complète la réunion", async () => {
+    const champs = p => p.evaluate(() => { const c = Socle.config.lire(); return [c.a ?? null, c.b ?? null, c.jour ?? null]; });
+    const A = await appareil("&mode=fusionner"); await creer(A, "completer@test.fr"); await regler(A, { a: 1, b: 1, jour: "2026-12-20" }); await pousser(A);
+    const B = await appareil("&mode=fusionner"); await connecter(B, "completer@test.fr"); await regler(B, { b: 2, jour: "2026-12-19" }); await pousser(B);
+    await regler(A, { a: 5 }); await tirer(A); assert.deepStrictEqual(await champs(A), [5, 2, "2026-12-20"], "chacun son champ, et la règle du jeu (jour)");
+    await pousser(A); await tirer(B); assert.deepStrictEqual(await champs(B), [5, 2, "2026-12-20"]);
+    // un autre compte sur cet appareil : rien ne reste du joueur précédent, même les champs que ce compte n'a pas
+    const C = await appareil("&mode=fusionner"); await creer(C, "completer2@test.fr"); await regler(C, { b: 9 }); await pousser(C);
+    await A.evaluate(() => Socle.Compte.deconnecter()); await connecter(A, "completer2@test.fr"); assert.deepStrictEqual(await champs(A), [null, 9, null]);
+  });
+
   // ---- thème perso supprimé sur un appareil : il ne revient pas par l'autre
   bloc("thème perso supprimé ailleurs", async () => {
     const A = await appareil(), uid = await creer(A, "themes@test.fr"), B = await appareil(), T = { bg: "#101010", type: "PERSO" };
