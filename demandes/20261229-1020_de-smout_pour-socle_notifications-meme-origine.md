@@ -2,7 +2,7 @@
 
 **Constat (compte de Victor)** : une trentaine d'abonnements SMOUT morts (410) entre le 07/12 et le 29/12 ; l'autorisation relevée au lancement change toute seule (`granted`, `denied`, `default`).
 
-**Cause très probable, pas encore confirmée sur son téléphone** : sur Android 13+, Chrome range l'autorisation des applis installées par **origine** (`InstalledWebappPermissionStore.java` de Chromium : une seule case, réécrite par `NotificationPermissionUpdater.onWebApkLaunch` avec l'état de l'appli ouverte). SMOUT et RÉMOMY sont tous deux sur `vicovert.github.io` : ouvrir un jeu dont les notifications Android ne sont pas autorisées retire celles de l'autre et supprime son abonnement. Rouvrir l'autre les rend.
+**Correction (29/12) : cause pas encore trouvée.** L'autorisation commune à SMOUT et RÉMOMY, donnée ici au départ comme très probable, a été écartée par Victor. Rien à changer pour cette raison ; attendre un nouveau message avant de reprendre les points ci-dessous.
 
 **Même défaut dans `src/notifs.js`** : `reparer()` contrôle l'autorisation une seule fois, 2,5 s après le lancement, et le retour sur l'appli ne fait rien si `this.repare` est déjà vrai.
 
@@ -11,5 +11,3 @@
 2. au retour sur l'appli, se réabonner aussi quand l'abonnement a disparu ;
 3. seulement si le joueur a activé les notifications dans ce jeu (`notifs_voulues === true`) : l'autorisation donnée à l'autre jeu ne doit rien activer ;
 4. supprimer du compte l'ancien abonnement quand un neuf le remplace.
-
-Cela ne supprime pas la coupure : seule l'autorisation donnée aux deux applis dans Android l'évite.
